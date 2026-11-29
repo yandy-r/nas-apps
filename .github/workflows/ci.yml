@@ -1,0 +1,28 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  secrets-policy:
+    name: Secrets policy and loader tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Secrets policy check
+        run: bash scripts/secrets-policy-check.sh
+      - name: Loader and policy tests
+        run: |
+          bash scripts/with-secrets-test.sh
+          bash scripts/secrets-policy-check-test.sh
+      - name: ShellCheck
+        run: >-
+          shellcheck scripts/with-secrets.sh scripts/with-secrets-test.sh
+          scripts/secrets-policy-check.sh scripts/secrets-policy-check-test.sh
+          start-apps.sh stop-apps.sh manage.sh scripts/utils.sh scripts/config.sh

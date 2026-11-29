@@ -1,0 +1,19 @@
+.pyc
+*.tgz
+Chart.lock
+temp/
+# Env files hold values: never commit them. op/*.env templates hold only op:// refs.
+.env
+.env.*
+*.env.local
+*.env.bak
+!*.example
+# Listed explicitly so no negation above can re-include them.
+.env.local
+.env.bak
+.env.keys
+# Rendered config files (scripts/with-secrets.sh --inject) hold real values.
+*.rendered.yml
+*.rendered.yaml
+autoscan.yml
+.vscode/settings.json
