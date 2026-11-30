@@ -442,8 +442,8 @@ validate_compose_file() {
     fi
     
     local error_output
-    error_output=$(docker compose -f "${compose_file}" config 2>&1 >/dev/null)
-    local exit_code=$?
+    local exit_code=0
+    error_output=$(docker compose -f "${compose_file}" config 2>&1 >/dev/null) || exit_code=$?
     
     if [[ ${exit_code} -ne 0 ]]; then
         log_error "Docker Compose file has invalid syntax: ${compose_file}"
