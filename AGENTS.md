@@ -6,7 +6,7 @@
 - **Stop**: `npm run stop` or `./manage.sh stop` (graceful shutdown)
 - **Test utilities**: `./scripts/test-utils.sh` (test utils.sh functions)
 - **Test config**: `./scripts/test-config.sh` (validate configuration)
-- **Lint markdown**: Follows `.markdownlint.json` (fenced code blocks, 2-space list indent)
+- **Markdown style**: `.markdownlint.json` is editor config only (fenced code blocks, 2-space list indent); no script runs markdownlint
 - **Single service**: `npm run deploy:service -- <service-name>` or `./manage.sh deploy --service=<name>`
 - **Logs**: `npm run logs` (view) or `npm run logs:follow` (tail -f)
 

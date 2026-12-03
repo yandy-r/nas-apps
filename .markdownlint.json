@@ -12,9 +12,6 @@
   // MD001: Heading levels should only increment by one level at a time
   "MD001": true,
 
-  // MD002: First heading should be a top-level heading (disabled - not always needed)
-  "MD002": false,
-
   // MD003: Heading style (disabled - allow mixed styles)
   "MD003": false,
 
@@ -179,9 +176,9 @@
   // Rarely Used / Experimental Rules
   // ========================================
 
-  // MD056: Table of contents (disabled)
+  // MD056: Table column count (disabled)
   "MD056": false,
 
-  // MD059: Linting (disabled)
+  // MD059: Link text should be descriptive (disabled)
   "MD059": false
 }
