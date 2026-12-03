@@ -410,7 +410,7 @@ show_service_status() {
 
   bash -c "$(build_compose_command) ps --all --format 'table {{.Name}}\t{{.Status}}\t{{.Ports}}' $(get_service_args)" 2>&1 |
     strip_noise | while IFS= read -r line; do
-    echo "  ${line}"
+    log_info "  ${line}"
   done
 }
 
