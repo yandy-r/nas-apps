@@ -477,8 +477,10 @@ ENVIRONMENT:
     STOP_TIMEOUT            Graceful shutdown timeout in seconds
 
 WARNING:
-    The delete command with default settings will remove volumes and prune
-    resources, which may result in data loss.
+    The delete command removes containers and their anonymous volumes, then
+    prunes unused images and networks. Named volumes are kept by default.
+    With PRUNE_VOLUMES=true (all-service runs only), unused named volumes and
+    their data are deleted as well.
 
 EOF
 }
@@ -1674,7 +1676,11 @@ cmd_rebuild() {
 }
 
 cmd_delete() {
-  confirm_or_exit "delete" "n" "This will stop containers and prune resources (potentially removing volumes)"
+  local warning="This will stop and remove containers (with their anonymous volumes) and prune unused resources"
+  if [[ "${PRUNE_VOLUMES}" == "true" ]] && [[ "${SERVICE_MODE}" == "all" ]]; then
+    warning+=", including unused named volumes (PRUNE_VOLUMES=true)"
+  fi
+  confirm_or_exit "delete" "n" "${warning}"
   stop_containers || die "Failed to stop containers"
   remove_containers -v || die "Failed to remove containers"
   prune_resources
