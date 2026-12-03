@@ -179,15 +179,17 @@ CONFIGURATION:
     Configuration: ${PROJECT_ROOT}/scripts/config.sh
     
 COMPOSE FILES:
-    Compose files are loaded from the current working directory.
-    Default: docker-compose.yml (in current directory)
+    The default compose file is loaded from the project root (${PROJECT_ROOT}).
+    Default: docker-compose.yml (in the project root)
+    A relative --compose path is resolved from the current directory.
     
     Priority (highest to lowest):
     1. --compose option (custom path)
-    2. Default (docker-compose.yml in current directory)
+    2. Default (docker-compose.yml in the project root)
     
 ENVIRONMENT FILES:
-    Environment files are loaded from the current working directory.
+    Default and per-environment files are loaded from the project root.
+    A relative --env-file path is resolved from the current directory.
     Default: op/local.env (1Password op:// references, loaded by
     scripts/with-secrets.sh; needs a signed-in op CLI)
     
@@ -861,7 +863,7 @@ parse_arguments() {
 # Resolve compose file path based on arguments
 #------------------------------------------------------------------------------
 resolve_compose_file() {
-  # Priority: --compose > default (docker-compose.yml in current directory)
+  # Priority: --compose > default (docker-compose.yml in the project root)
   
   if [[ -n "${CUSTOM_COMPOSE_FILE}" ]]; then
     # Custom compose file specified with --compose
@@ -874,8 +876,8 @@ resolve_compose_file() {
     fi
     log_debug "Using custom compose file: ${COMPOSE_FILE_PATH}"
   else
-    # Default to docker-compose.yml in current directory
-    COMPOSE_FILE_PATH="$(pwd)/docker-compose.yml"
+    # Default to docker-compose.yml in the project root
+    COMPOSE_FILE_PATH="${PROJECT_ROOT}/docker-compose.yml"
     log_debug "Using default compose file: ${COMPOSE_FILE_PATH}"
   fi
   
@@ -904,14 +906,14 @@ resolve_env_file() {
   elif [[ -n "${ENVIRONMENT}" ]]; then
     # Environment specified (local, dev, staging, prod): prefer the tracked
     # 1Password template, fall back to an untracked plain .env.<env> file
-    ENV_FILE_PATH="$(pwd)/op/${ENVIRONMENT}.env"
-    if [[ ! -f "${ENV_FILE_PATH}" ]] && [[ -f "$(pwd)/.env.${ENVIRONMENT}" ]]; then
-      ENV_FILE_PATH="$(pwd)/.env.${ENVIRONMENT}"
+    ENV_FILE_PATH="${PROJECT_ROOT}/op/${ENVIRONMENT}.env"
+    if [[ ! -f "${ENV_FILE_PATH}" ]] && [[ -f "${PROJECT_ROOT}/.env.${ENVIRONMENT}" ]]; then
+      ENV_FILE_PATH="${PROJECT_ROOT}/.env.${ENVIRONMENT}"
     fi
     log_debug "Using environment '${ENVIRONMENT}' file: ${ENV_FILE_PATH}"
   else
-    # Default to the local 1Password template in current directory
-    ENV_FILE_PATH="$(pwd)/op/local.env"
+    # Default to the local 1Password template in the project root
+    ENV_FILE_PATH="${PROJECT_ROOT}/op/local.env"
     log_debug "Using default env file: ${ENV_FILE_PATH}"
   fi
   
