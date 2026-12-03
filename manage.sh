@@ -1315,7 +1315,12 @@ show_detailed_status() {
     log_info "Container status for ${#services_to_check[@]} service(s):"
     echo ""
 
-    bash -c "${compose_cmd} ps --format 'table {{.Name}}\t{{.Status}}\t{{.Ports}}'" 2>&1 | strip_noise |
+    local service_args=""
+    if [[ "${SERVICE_MODE}" != "all" ]]; then
+      service_args="$(printf '%q ' "${services_to_check[@]}")"
+    fi
+
+    bash -c "${compose_cmd} ps --format 'table {{.Name}}\t{{.Status}}\t{{.Ports}}' ${service_args}" 2>&1 | strip_noise |
       while IFS= read -r line; do
         echo "  ${line}"
       done
