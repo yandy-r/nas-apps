@@ -43,12 +43,12 @@ fi
 source "${PROJECT_ROOT}/scripts/utils.sh"
 
 # Source configuration file
-# shellcheck source=scripts/config.sh
 readonly CONFIG_FILE="${PROJECT_ROOT}/scripts/config.sh"
 if [[ ! -f "${CONFIG_FILE}" ]]; then
   log_error "Cannot find config.sh at ${CONFIG_FILE}"
   exit "${EXIT_FILE_NOT_FOUND}"
 fi
+# shellcheck source=scripts/config.sh
 source "${CONFIG_FILE}"
 
 #==============================================================================
@@ -610,7 +610,7 @@ EOF
 #------------------------------------------------------------------------------
 # Custom cleanup function
 #------------------------------------------------------------------------------
-# shellcheck disable=SC2317 # Invoked indirectly by the EXIT trap in utils.sh.
+# shellcheck disable=SC2317,SC2329 # Invoked indirectly by the EXIT trap in utils.sh.
 cleanup_on_exit() {
   if [[ "${CLEANUP_PERFORMED}" -eq 1 ]]; then
     return 0
