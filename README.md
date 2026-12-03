@@ -259,7 +259,7 @@ npm test                    # Loader and policy-check tests
 | `rebuild` | Stop, pull, and restart            |
 | `delete`  | Stop and remove with cleanup       |
 | `prune`   | Stop, remove, and delete images    |
-| `status`  | Show service status                |
+| `status`  | Service status; add `--health` and/or `--stats` |
 
 `start` is only an npm alias (`npm run start` runs `manage.sh deploy`); `./manage.sh start` is
 not a command.

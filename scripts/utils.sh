@@ -359,9 +359,7 @@ require_commands() {
     done
     
     if [[ "${#missing_commands[@]}" -gt 0 ]]; then
-        log_error "Missing required commands: ${missing_commands[*]}"
-        log_error "Please install the missing dependencies and try again."
-        exit "${EXIT_MISSING_DEPENDENCY}"
+        die "Missing required commands: ${missing_commands[*]}" "${EXIT_MISSING_DEPENDENCY}"
     fi
     
     log_debug "All required commands are available: ${*}"
