@@ -65,8 +65,8 @@ readonly SCRIPT_NAME
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck disable=SC2034 # Used by scripts that source this library.
 readonly SCRIPT_DIR
-# shellcheck disable=SC2034 # Used by scripts that source this library.
 SCRIPT_START_TIME="$(date +%s)"
+# shellcheck disable=SC2034 # Used by scripts that source this library.
 readonly SCRIPT_START_TIME
 
 #------------------------------------------------------------------------------
