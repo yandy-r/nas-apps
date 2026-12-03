@@ -7,7 +7,7 @@
 
 # <- processor ->
 
-# override the minimum age to 30 minutes:
+# override the minimum age (5 minutes):
 minimum-age: 5m
 
 # <- triggers ->

@@ -7,7 +7,7 @@
 # management scripts.
 #
 # Usage:
-#   source "$(dirname "${BASH_SOURCE[0]}")/lib/utils.sh"
+#   source "$(dirname "${BASH_SOURCE[0]}")/utils.sh"
 #
 # Author: RFamily Apps Project
 # License: MIT
