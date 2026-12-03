@@ -65,61 +65,9 @@ readonly SCRIPT_NAME
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck disable=SC2034 # Used by scripts that source this library.
 readonly SCRIPT_DIR
+# shellcheck disable=SC2034 # Used by scripts that source this library.
 SCRIPT_START_TIME="$(date +%s)"
 readonly SCRIPT_START_TIME
-
-# Log file path (will be set by init_logging)
-LOG_FILE=""
-
-# Flag to track if cleanup has been performed
-CLEANUP_PERFORMED=0
-
-#------------------------------------------------------------------------------
-# Initialize logging system
-#
-# Sets up log file path and creates log directory if needed.
-# Should be called early in script execution.
-#
-# Arguments:
-#   $1 - Optional: Custom log file path
-#
-# Returns:
-#   0 on success, non-zero on failure
-#------------------------------------------------------------------------------
-# shellcheck disable=SC2120 # Optional $1 is kept for callers; none pass it today.
-init_logging() {
-    local custom_log_file="${1:-}"
-    
-    if [[ -n "${custom_log_file}" ]]; then
-        LOG_FILE="${custom_log_file}"
-    elif [[ -n "${DOCKER_DIR:-}" ]]; then
-        LOG_FILE="${DOCKER_DIR}/logs/script.log"
-    else
-        # Fallback to temp directory if DOCKER_DIR not set
-        LOG_FILE="/tmp/docker-scripts-$(date +%Y%m%d).log"
-    fi
-    
-    local log_dir
-    log_dir="$(dirname "${LOG_FILE}")"
-    
-    if [[ ! -d "${log_dir}" ]]; then
-        if ! mkdir -p "${log_dir}" 2>/dev/null; then
-            echo "WARNING: Failed to create log directory: ${log_dir}" >&2
-            echo "Logging to console only." >&2
-            LOG_FILE=""
-            return 1
-        fi
-    fi
-    
-    if [[ -n "${LOG_FILE}" ]] && ! touch "${LOG_FILE}" 2>/dev/null; then
-        echo "WARNING: Cannot write to log file: ${LOG_FILE}" >&2
-        echo "Logging to console only." >&2
-        LOG_FILE=""
-        return 1
-    fi
-    
-    return 0
-}
 
 #------------------------------------------------------------------------------
 # Get timestamp for log entries
@@ -132,7 +80,7 @@ get_timestamp() {
 }
 
 #------------------------------------------------------------------------------
-# Write log entry to file and console
+# Write a log line to the console if LOG_LEVEL allows it
 #
 # Arguments:
 #   $1 - Log level (INFO, WARN, ERROR, SUCCESS, DEBUG)
@@ -148,15 +96,6 @@ log_message() {
     local message="${2}"
     local color="${3}"
     local min_level="${4:-${LOG_LEVEL_INFO}}"
-    
-    local timestamp
-    timestamp="$(get_timestamp)"
-    
-    local log_entry="[${timestamp}] [${level}] ${message}"
-    
-    if [[ -n "${LOG_FILE}" ]]; then
-        echo "${log_entry}" >> "${LOG_FILE}" 2>/dev/null || true
-    fi
     
     local current_level="${LOG_LEVEL:-${LOG_LEVEL_INFO}}"
     if [[ "${current_level}" -le "${min_level}" ]]; then
@@ -246,16 +185,6 @@ print_section() {
         echo "${border}"
         echo ""
     fi
-    
-    if [[ -n "${LOG_FILE}" ]]; then
-        {
-            echo ""
-            echo "${border}"
-            echo "${title}"
-            echo "${border}"
-            echo ""
-        } >> "${LOG_FILE}" 2>/dev/null || true
-    fi
 }
 
 #------------------------------------------------------------------------------
@@ -276,55 +205,10 @@ die() {
 }
 
 #------------------------------------------------------------------------------
-# Handle script interruption (SIGINT/SIGTERM)
-#
-# Performs cleanup and exits gracefully
-#------------------------------------------------------------------------------
-handle_interrupt() {
-    echo "" # New line after ^C
-    log_warn "Script interrupted by user"
-    
-    if [[ "${CLEANUP_PERFORMED}" -eq 0 ]]; then
-        cleanup_on_exit
-    fi
-    
-    exit "${EXIT_INTERRUPTED}"
-}
-
-#------------------------------------------------------------------------------
-# Cleanup function called on script exit
-#
-# Override this function in your script to perform custom cleanup
-#------------------------------------------------------------------------------
-cleanup_on_exit() {
-    if [[ "${CLEANUP_PERFORMED}" -eq 1 ]]; then
-        return 0
-    fi
-    
-    CLEANUP_PERFORMED=1
-    
-    log_debug "Performing cleanup..."
-    
-    # Add custom cleanup logic here or override in calling script
-    
-    local end_time
-    end_time="$(date +%s)"
-    local duration=$((end_time - SCRIPT_START_TIME))
-    
-    log_debug "Script execution time: ${duration} seconds"
-}
-
-#------------------------------------------------------------------------------
-# Setup signal handlers and exit trap
-#
-# Should be called early in script execution
+# Exit with EXIT_INTERRUPTED (130) on SIGINT/SIGTERM. Call early.
 #------------------------------------------------------------------------------
 setup_error_handling() {
-    trap handle_interrupt SIGINT SIGTERM
-    
-    trap cleanup_on_exit EXIT
-    
-    log_debug "Error handling initialized"
+    trap 'echo "" >&2; log_warn "Interrupted"; exit "${EXIT_INTERRUPTED}"' INT TERM
 }
 
 #------------------------------------------------------------------------------
@@ -452,9 +336,7 @@ validate_compose_file() {
         log_error ""
         log_error "Docker Compose validation error:"
         while IFS= read -r line; do
-            if [[ ! "${line}" =~ ^\[op\] ]] && \
-               [[ ! "${line}" =~ "injecting env" ]] && \
-               [[ -n "${line}" ]]; then
+            if [[ -n "${line}" ]]; then
                 log_error "  ${line}"
             fi
         done <<< "${error_output}"
@@ -502,9 +384,5 @@ confirm() {
             ;;
     esac
 }
-
-# Console-only logging is a valid fallback: never abort callers running under set -e
-# shellcheck disable=SC2119 # No arguments: the default log file path is used.
-init_logging || true
 
 log_debug "Utils library loaded successfully"

@@ -26,7 +26,7 @@ When adding a service, copy an existing pair in `docker-compose.yml`: json-file 
   (`start` is only an npm alias for `deploy`). Optional first argument `local|dev|staging|prod`.
   Default compose and env files resolve from the project root.
 - `scripts/utils.sh`: logging (`log_info`, `log_warn`, `log_error`, `log_success`,
-  `log_debug`, `print_section`), errors (`setup_error_handling`, `die`, `cleanup_on_exit`),
+  `log_debug`, `print_section`), errors (`setup_error_handling` for exit 130 on Ctrl-C, `die`),
   checks (`command_exists`, `require_commands`, `check_docker`, `validate_env_file`,
   `validate_compose_file`), `confirm`, and the `EXIT_*` codes.
 - `scripts/config.sh`: the 14 defaults `manage.sh` reads (`LOG_LEVEL`, `PRUNE_*`,
