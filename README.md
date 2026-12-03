@@ -64,7 +64,7 @@ Each service uses a Tailscale sidecar architecture:
 manage.sh              ← Main entry point
     ↓
 scripts/utils.sh       ← Core utility library
-    ├── Logging system (color-coded, optional log file)
+    ├── Logging system (color-coded console output)
     ├── Error handling (signals, cleanup)
     ├── Validation (Docker, files, commands)
     └── Helper functions

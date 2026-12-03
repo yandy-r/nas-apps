@@ -98,13 +98,6 @@ EXIT CODES:
 EOF
 }
 
-# shellcheck disable=SC2317,SC2329 # Invoked indirectly by the EXIT trap in utils.sh.
-cleanup_on_exit() {
-  [[ "${CLEANUP_PERFORMED}" -eq 1 ]] && return 0
-  CLEANUP_PERFORMED=1
-  log_debug "Total execution time: $(($(date +%s) - SCRIPT_START_TIME)) seconds"
-}
-
 # Die unless an option that takes a value got one
 require_value() {
   if [[ -z "${2:-}" ]] || [[ "${2}" == -* ]]; then
@@ -223,7 +216,7 @@ resolve_env_file() {
 
 validate_prerequisites() {
   print_section "Validating Prerequisites"
-  require_commands docker grep awk sed
+  require_commands timeout
   check_docker
 
   case "${ENV_TOOL}" in
@@ -264,9 +257,10 @@ get_service_args() {
   echo "${SELECTED_SERVICES[*]}"
 }
 
-# Drop secrets-loader and docker compose warning noise from piped output
+# Drop secrets-loader and docker compose warning noise from piped output, but keep
+# "variable is not set" warnings: they are the main sign of a missing 1Password field.
 strip_noise() {
-  grep -Ev '^\[op\]|injecting env|^time=|level=warning|variable is not set|Defaulting to' || true
+  awk '/variable is not set/ { print; next } /^\[op\]|injecting env|^time=|level=warning/ { next } { print }'
 }
 
 # Ask before a destructive command unless --yes or --dry-run; exit if declined
@@ -417,7 +411,7 @@ show_service_status() {
 # Services to inspect: the selection, or every service in the compose file
 status_services() {
   if [[ "${SERVICE_MODE}" == "all" ]]; then
-    bash -c "$(build_compose_command) config --services" 2>&1 | strip_noise | grep -E '^[a-zA-Z0-9_-]+$' || true
+    bash -c "$(build_compose_command) config --services" 2>/dev/null | grep -E '^[a-zA-Z0-9_-]+$' || true
   else
     printf '%s\n' "${SELECTED_SERVICES[@]}"
   fi
@@ -431,7 +425,7 @@ show_health_status() {
   mapfile -t services < <(status_services)
 
   for service in "${services[@]}"; do
-    container_name="$(bash -c "${compose_cmd} ps --all --format '{{.Name}}' ${service}" 2>&1 | strip_noise | head -1)"
+    container_name="$(bash -c "${compose_cmd} ps --all --format '{{.Name}}' ${service}" 2>/dev/null | grep -m1 -E '^[a-zA-Z0-9_.-]+$' || true)"
     [[ -n "${container_name}" ]] || continue
     health_status="$(docker inspect --format='{{if .State.Health}}{{.State.Health.Status}}{{end}}' "${container_name}" 2>/dev/null || true)"
     [[ -n "${health_status}" ]] || continue
@@ -453,7 +447,7 @@ show_resource_usage() {
   print_section "Resource Usage"
 
   local containers=()
-  mapfile -t containers < <(bash -c "$(build_compose_command) ps --format '{{.Name}}' --status running $(get_service_args)" 2>&1 | strip_noise | grep -E '^[a-zA-Z0-9_.-]+$' || true)
+  mapfile -t containers < <(bash -c "$(build_compose_command) ps --format '{{.Name}}' --status running $(get_service_args)" 2>/dev/null | grep -E '^[a-zA-Z0-9_.-]+$' || true)
 
   if [[ ${#containers[@]} -eq 0 ]]; then
     echo "  No running containers found"
@@ -646,9 +640,6 @@ main() {
   "cmd_${COMMAND}"
 
   print_section "${COMMAND^} Completed Successfully"
-  if [[ -n "${LOG_FILE}" ]]; then
-    log_info "Log file: ${LOG_FILE}"
-  fi
   log_info "Total execution time: $(($(date +%s) - SCRIPT_START_TIME)) seconds"
 }
 
