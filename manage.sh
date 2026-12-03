@@ -478,9 +478,10 @@ ENVIRONMENT:
 
 WARNING:
     The delete command removes containers and their anonymous volumes, then
-    prunes unused images and networks. Named volumes are kept by default.
-    With PRUNE_VOLUMES=true (all-service runs only), unused named volumes and
-    their data are deleted as well.
+    prunes unused images and networks. Named volumes are kept. With
+    PRUNE_VOLUMES=true (all-service runs only), it also runs
+    'docker volume prune', which deletes unused volume data (on Docker 23+
+    only unused anonymous volumes; named volumes still need --all).
 
 EOF
 }
@@ -1678,7 +1679,7 @@ cmd_rebuild() {
 cmd_delete() {
   local warning="This will stop and remove containers (with their anonymous volumes) and prune unused resources"
   if [[ "${PRUNE_VOLUMES}" == "true" ]] && [[ "${SERVICE_MODE}" == "all" ]]; then
-    warning+=", including unused named volumes (PRUNE_VOLUMES=true)"
+    warning+=", including unused volumes via docker volume prune (PRUNE_VOLUMES=true)"
   fi
   confirm_or_exit "delete" "n" "${warning}"
   stop_containers || die "Failed to stop containers"
