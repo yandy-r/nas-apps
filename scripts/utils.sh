@@ -19,9 +19,11 @@ fi
 readonly UTILS_SH_LOADED=1
 
 # Exit codes
+# shellcheck disable=SC2034 # Used by scripts that source this library.
 readonly EXIT_SUCCESS=0
 readonly EXIT_GENERAL_ERROR=1
 readonly EXIT_MISSING_DEPENDENCY=2
+# shellcheck disable=SC2034 # Used by scripts that source this library.
 readonly EXIT_INVALID_ARGUMENT=3
 readonly EXIT_FILE_NOT_FOUND=4
 readonly EXIT_PERMISSION_DENIED=5
@@ -58,8 +60,10 @@ esac
 
 # Script metadata
 SCRIPT_NAME="$(basename "${0}")"
+# shellcheck disable=SC2034 # Used by scripts that source this library.
 readonly SCRIPT_NAME
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck disable=SC2034 # Used by scripts that source this library.
 readonly SCRIPT_DIR
 SCRIPT_START_TIME="$(date +%s)"
 readonly SCRIPT_START_TIME
