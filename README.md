@@ -14,7 +14,7 @@ This project provides a unified management system for deploying and maintaining 
 - **Professional Bash Utilities**: Comprehensive error handling, logging, and validation
 - **1Password Secrets**: Secrets injected at runtime with the 1Password CLI (`op run`); no secret values in the repo
 - **Service Isolation**: Two-container pattern with dedicated Tailscale sidecars
-- **Flexible Configuration**: 35+ configuration options via environment variables
+- **Flexible Configuration**: 14 settings in `scripts/config.sh`, each overridable by an environment variable
 - **NPM Script Shortcuts**: Quick access to common operations
 
 ## Services Included
@@ -27,9 +27,8 @@ This project provides a unified management system for deploying and maintaining 
 
 Each service includes:
 
-- PostgreSQL/SQLite database (where applicable)
 - Tailscale sidecar for secure networking
-- Persistent volumes for data storage
+- Persistent data under `${DOCKER_DIR}`
 - Automated log rotation
 
 ## Architecture
@@ -65,13 +64,13 @@ Each service uses a Tailscale sidecar architecture:
 manage.sh              ← Main entry point
     ↓
 scripts/utils.sh       ← Core utility library
-    ├── Logging system (color-coded, file output)
+    ├── Logging system (color-coded, optional log file)
     ├── Error handling (signals, cleanup)
     ├── Validation (Docker, files, commands)
     └── Helper functions
     ↓
-scripts/config.sh      ← Configuration management
-    └── 35+ configurable options
+scripts/config.sh      ← Default settings
+    └── 14 settings, overridable by env vars
 ```
 
 ## Prerequisites
@@ -100,14 +99,9 @@ git clone https://github.com/yandy-r/nas-apps.git
 cd nas-apps
 ```
 
-### 2. Install Dependencies
+The npm scripts have no dependencies, so `npm install` is not needed.
 
-```bash
-# Install npm dependencies if using npm scripts
-npm install
-```
-
-### 3. Secrets (1Password)
+### 2. Secrets (1Password)
 
 Secrets live in 1Password, never in the repo. The tracked template `op/local.env` lists
 every variable as a 1Password secret reference:
@@ -141,9 +135,7 @@ item name). If `op/<env>.env` does not exist, `manage.sh` falls back to an untra
 
 ```bash
 # Paths and host settings
-PROJECT_DIR=/path/to/nas-apps
 DOCKER_DIR=/path/to/docker/data
-DOCKER_DATA_DIR=/path/to/docker/databases
 PUID=1000                        # Your user ID
 PGID=1000                        # Your group ID
 TZ=America/New_York              # Your timezone
@@ -183,29 +175,12 @@ exist, even for a commented-out block. Re-render after changing a value.
 **Rotating a secret:** change the field value in 1Password, then restart the stack
 (`npm run rebuild`) or re-render the config template. No repo change is needed.
 
-### 4. Create Tailscale Configurations
+### 3. Tailscale Serve Configurations
 
-```bash
-# Create config directories
-mkdir -p config/tailscale/{uptime-kuma-ts,speedtest-ts,stirling-ts}
+The serve configs are tracked in `config/tailscale/<service>-ts/config.json` (HTTPS on 443,
+proxied to the app's local port, Funnel off). Nothing to create; edit them only to change ports.
 
-# Create serve configs for each service
-# Example for Uptime Kuma (repeat for each service)
-cat > config/tailscale/uptime-kuma-ts/config.json <<EOF
-{
-  "TCP": {
-    "443": {
-      "HTTPS": true
-    },
-    "22": {
-      "TerminateTLS": false
-    }
-  }
-}
-EOF
-```
-
-### 5. Create Data Directories
+### 4. Create Data Directories
 
 ```bash
 # Create Docker data directories
@@ -213,7 +188,6 @@ sudo mkdir -p "${DOCKER_DIR}"/{uptime-kuma,uptime-kuma-ts,speedtest-tracker,spee
 
 # Set ownership
 sudo chown -R ${PUID}:${PGID} "${DOCKER_DIR}"
-sudo chown -R ${PUID}:${PGID} "${DOCKER_DATA_DIR}"
 ```
 
 ## Usage
@@ -281,11 +255,14 @@ npm test                    # Loader and policy-check tests
 | --------- | ---------------------------------- |
 | `pull`    | Pull latest Docker images          |
 | `deploy`  | Pull images and start services     |
-| `start`   | Alias for deploy                   |
 | `stop`    | Stop services (containers remain)  |
 | `rebuild` | Stop, pull, and restart            |
 | `delete`  | Stop and remove with cleanup       |
 | `prune`   | Stop, remove, and delete images    |
+| `status`  | Show service status                |
+
+`start` is only an npm alias (`npm run start` runs `manage.sh deploy`); `./manage.sh start` is
+not a command.
 
 ### Common Options
 
@@ -319,7 +296,6 @@ Configuration is loaded in this order (highest priority first):
 
 ```bash
 LOG_LEVEL=DEBUG|INFO|WARN|ERROR    # Log verbosity (default: INFO)
-LOG_TO_FILE=true|false             # Enable file logging (default: false)
 ```
 
 #### Docker Operations
@@ -355,11 +331,11 @@ export LOG_LEVEL=DEBUG
 ./manage.sh deploy --skip-pull
 ```
 
-#### Production (Safe & Validated)
+#### Production (Preview First)
 
 ```bash
-export LOG_TO_FILE=true
-./manage.sh prod deploy --verbose
+./manage.sh prod deploy --dry-run --verbose   # show the compose commands
+./manage.sh prod deploy
 ```
 
 #### Aggressive Cleanup
@@ -480,14 +456,28 @@ new-service:
 
 ### 2. Create Tailscale Configuration
 
+Set `Proxy` to the app's local port. The quoted `'EOF'` keeps `${TS_CERT_DOMAIN}` literal; Tailscale fills it in.
+
 ```bash
 mkdir -p config/tailscale/new-service-ts
-cat > config/tailscale/new-service-ts/config.json <<EOF
+cat > config/tailscale/new-service-ts/config.json <<'EOF'
 {
   "TCP": {
     "443": {
       "HTTPS": true
     }
+  },
+  "Web": {
+    "${TS_CERT_DOMAIN}:443": {
+      "Handlers": {
+        "/": {
+          "Proxy": "http://localhost:8080"
+        }
+      }
+    }
+  },
+  "AllowFunnel": {
+    "${TS_CERT_DOMAIN}:443": false
   }
 }
 EOF
@@ -594,9 +584,8 @@ LOG_LEVEL=DEBUG ./manage.sh deploy --verbose
 # Dry run to see commands
 ./manage.sh deploy --dry-run --verbose
 
-# Test utilities
-./scripts/test-utils.sh
-./scripts/test-config.sh
+# Loader and policy tests
+npm test
 
 # Inspect running services
 scripts/with-secrets.sh -- docker compose ps
@@ -614,7 +603,7 @@ If you encounter issues:
 1. Enable verbose logging: `--verbose`
 2. Check the logs: `npm run logs:follow`
 3. Verify configuration: `./manage.sh deploy --dry-run`
-4. Test utilities: `./scripts/test-utils.sh`
+4. Check secrets: `scripts/with-secrets.sh --check`
 
 ## Project Structure
 
@@ -624,12 +613,14 @@ nas-apps/
 ├── manage.sh                    # Main management script
 ├── package.json                 # NPM script shortcuts
 ├── .env.<env>                   # Optional fallback env files (gitignored, plain values)
+├── start-apps.sh / stop-apps.sh # Minimal pull+up / down via with-secrets.sh and sudo
 ├── .github/workflows/ci.yml     # CI: secrets policy check, tests, shellcheck
 ├── op/
 │   ├── local.env                # 1Password references (op://NasApps/nas-apps-local/NAME)
 │   └── autoscan.yml.tpl         # Autoscan config template for op inject
 ├── .gitignore                   # Git ignore rules
-├── CLAUDE.md                    # AI assistant instructions
+├── AGENTS.md / CLAUDE.md        # AI agent instructions
+├── LICENSE                      # MIT
 ├── README.md                    # This file
 │
 ├── config/                      # Service configurations
@@ -639,14 +630,11 @@ nas-apps/
 │       └── stirling-ts/
 │
 ├── scripts/                     # Management scripts
-│   ├── lib/
-│   │   └── utils.sh             # Core utility library
-│   ├── config.sh                # Configuration management
-│   ├── config.example.env       # Example configuration
+│   ├── utils.sh                 # Core utility library
+│   ├── config.sh                # Default settings
 │   ├── with-secrets.sh          # 1Password secrets loader
 │   ├── secrets-policy-check.sh  # Secrets policy check (CI)
-│   ├── test-utils.sh            # Test utility functions
-│   ├── test-config.sh           # Test configuration
+│   ├── *-test.sh                # Loader and policy-check tests (npm test)
 │   └── README.md                # Scripts documentation
 ```
 
@@ -655,12 +643,6 @@ nas-apps/
 ### Running Tests
 
 ```bash
-# Test utility library
-./scripts/test-utils.sh
-
-# Test configuration
-./scripts/test-config.sh
-
 # Secrets loader and policy-check tests
 npm test
 
@@ -696,7 +678,7 @@ set -euo pipefail
 
 # Source utilities
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-source "${SCRIPT_DIR}/scripts/lib/utils.sh"
+source "${SCRIPT_DIR}/scripts/utils.sh"
 
 # Setup error handling
 setup_error_handling
@@ -734,7 +716,7 @@ Contributions are welcome. Please:
 
 ## License
 
-This project is private and intended for personal/family use.
+MIT. See [LICENSE](LICENSE).
 
 ## Acknowledgments
 
@@ -745,8 +727,4 @@ This project is private and intended for personal/family use.
 
 ---
 
-**Project Status**: Production Ready
-
 **Maintained By**: yandy-r
-
-**Last Updated**: 2025-11-13

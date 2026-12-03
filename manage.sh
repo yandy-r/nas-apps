@@ -35,9 +35,9 @@ PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly PROJECT_ROOT
 
 # Source utility library
-# shellcheck source=scripts/lib/utils.sh
+# shellcheck source=scripts/utils.sh
 if [[ ! -f "${PROJECT_ROOT}/scripts/utils.sh" ]]; then
-  echo "ERROR: Cannot find utils.sh library at ${PROJECT_ROOT}/scripts/lib/utils.sh" >&2
+  echo "ERROR: Cannot find utils.sh library at ${PROJECT_ROOT}/scripts/utils.sh" >&2
   exit 1
 fi
 source "${PROJECT_ROOT}/scripts/utils.sh"
