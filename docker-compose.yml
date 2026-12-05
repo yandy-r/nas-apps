@@ -9,15 +9,11 @@ x-logging: &logging
     max-size: ${DOCKERLOGGING_MAXSIZE}
 
 x-ts: &ts
-  image: tailscale/tailscale:latest
+  image: tailscale/tailscale:v1.104.7
   restart: unless-stopped
   networks:
     apps: {}
   logging: *logging
-  devices:
-    - /dev/net/tun:/dev/net/tun
-  cap_add:
-    - net_admin
 
 services:
   uptime-kuma-ts:
@@ -35,6 +31,10 @@ services:
     volumes:
       - ${DOCKER_DIR}/uptime-kuma-ts:/var/lib/tailscale
       - ./config/tailscale/uptime-kuma-ts:/config
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    cap_add:
+      - net_admin
 
   uptime-kuma:
     container_name: uptime-kuma
@@ -49,7 +49,7 @@ services:
       - /etc/localtime:/etc/localtime:ro
       - /var/run/docker.sock:/var/run/docker.sock:ro
       - ${DOCKER_DIR}/uptime-kuma:/app/data
-    image: louislam/uptime-kuma:2
+    image: louislam/uptime-kuma:2.5.13
 
   speedtest-ts:
     <<: *ts
@@ -82,7 +82,7 @@ services:
       SPEEDTEST_SERVERS:
     volumes:
       - ${DOCKER_DIR}/speedtest-tracker:/config
-    image: lscr.io/linuxserver/speedtest-tracker:latest
+    image: lscr.io/linuxserver/speedtest-tracker:v1.15.3-ls185
 
   stirling-ts:
     <<: *ts
@@ -99,6 +99,10 @@ services:
     volumes:
       - ${DOCKER_DIR}/stirling-ts:/var/lib/tailscale
       - ./config/tailscale/stirling-ts:/config
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    cap_add:
+      - net_admin
 
   stirling-pdf:
     container_name: stirling-pdf
@@ -118,4 +122,4 @@ services:
       - ${DOCKER_DIR}/stirling-pdf/customFiles:/customFiles
       - ${DOCKER_DIR}/stirling-pdf/logs:/logs
       - ${DOCKER_DIR}/stirling-pdf/pipeline:/pipeline
-    image: docker.stirlingpdf.com/stirlingtools/stirling-pdf:latest
+    image: docker.stirlingpdf.com/stirlingtools/stirling-pdf:3.5.0
