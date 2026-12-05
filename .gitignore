@@ -4,8 +4,6 @@
 *.env.local
 *.env.bak
 !*.example
-# Listed explicitly so no negation above can re-include it.
-.env.keys
 # Rendered config files (scripts/with-secrets.sh --inject) hold real values.
 *.rendered.yml
 *.rendered.yaml

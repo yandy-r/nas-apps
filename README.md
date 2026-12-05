@@ -128,8 +128,8 @@ Local setup:
 
 Other environments use `op/dev.env`, `op/staging.env`, and `op/prod.env`, backed by items
 `nas-apps-dev`, `nas-apps-staging`, and `nas-apps-prod` (copy `op/local.env` and change the
-item name). If `op/<env>.env` does not exist, `manage.sh` falls back to an untracked
-`.env.<env>` file in the repo root (plain values, never committed).
+item name). Env files must hold `op://` references: plain `KEY=VALUE` env files are not
+supported. To run without 1Password, use `ENV_TOOL=none` (see below).
 
 **Required Environment Variables** (fields in the `nas-apps-local` item; placeholders shown):
 
@@ -239,9 +239,9 @@ npm test                    # Loader and policy-check tests
 ./manage.sh stop --services "uptime-kuma,speedtest-tracker"
 
 # Environment-specific deployments
-./manage.sh dev deploy      # Use op/dev.env (fallback: .env.dev)
-./manage.sh staging deploy  # Use op/staging.env (fallback: .env.staging)
-./manage.sh prod deploy     # Use op/prod.env (fallback: .env.prod)
+./manage.sh dev deploy      # Use op/dev.env
+./manage.sh staging deploy  # Use op/staging.env
+./manage.sh prod deploy     # Use op/prod.env
 
 # With options
 ./manage.sh deploy --verbose --skip-pull
@@ -358,11 +358,10 @@ op/local.env    # Default/local (tracked; op:// references only)
 op/dev.env      # Development (item nas-apps-dev)
 op/staging.env  # Staging (item nas-apps-staging)
 op/prod.env     # Production (item nas-apps-prod)
-.env.<env>      # Fallback when op/<env>.env is missing (untracked, plain values)
 ```
 
 Env file resolution in `manage.sh`: `--env-file PATH` > environment argument
-(`./manage.sh dev deploy` uses `op/dev.env`, else `.env.dev`) > default `op/local.env`.
+(`./manage.sh dev deploy` uses `op/dev.env`) > default `op/local.env`.
 
 ### Switching Environments
 
@@ -389,9 +388,9 @@ scripts/with-secrets.sh --check
 
 `scripts/with-secrets.sh [--env-file FILE] [--check] [--] command [args...]` scans the env
 file (default `op/local.env`, override with `--env-file` or `SECRETS_ENV_FILE`) for `op://`
-references. With references, it runs `op run --env-file=FILE -- command`. Without references,
-it exports the plain `KEY=VALUE` lines and runs the command directly. It fails fast if `op` is
-missing (exit 2) or signed out (exit 1), and exits 4 if the env file is missing.
+references. With references, it runs `op run --env-file=FILE -- command`. An env file without
+references is refused (exit 3; use `ENV_TOOL=none` instead). It fails fast if `op` is missing
+(exit 2) or signed out (exit 1), and exits 4 if the env file is missing.
 
 #### Without Secret Management
 
@@ -612,7 +611,6 @@ nas-apps/
 ├── docker-compose.yml           # Service definitions
 ├── manage.sh                    # Main management script
 ├── package.json                 # NPM script shortcuts
-├── .env.<env>                   # Optional fallback env files (gitignored, plain values)
 ├── start-apps.sh / stop-apps.sh # Minimal pull+up / down via with-secrets.sh and sudo
 ├── .github/workflows/ci.yml     # CI: secrets policy check, tests, shellcheck
 ├── op/
@@ -654,11 +652,10 @@ docker compose config
 ```
 
 CI (`.github/workflows/ci.yml`) runs the secrets policy check, these tests, and shellcheck. It
-needs no secrets. `scripts/secrets-policy-check.sh` fails if tracked files mention the retired
-env tool or its key variables, if any `.env`/`.env.*` file (except `*.example`) is tracked, if an
-`op/*.env` line is not `NAME=op://NasApps/nas-apps-<env>/NAME`, if a workflow reads a GitHub
-secret other than `GITHUB_TOKEN` / `OP_SERVICE_ACCOUNT_TOKEN`, or if a tracked `*.yml`, `*.yaml`
-or `*.tpl` file gives a secret key (token, password, secret, api/app/auth key), even in a comment,
+needs no secrets. `scripts/secrets-policy-check.sh` fails if any `.env`/`.env.*` file (except
+`*.example`) is tracked, if an `op/*.env` line is not `NAME=op://NasApps/nas-apps-<env>/NAME`,
+if a workflow reads a GitHub secret other than `GITHUB_TOKEN` / `OP_SERVICE_ACCOUNT_TOKEN`, or
+if a tracked `*.yml`, `*.yaml` or `*.tpl` file gives a secret key (token, password, secret, api/app/auth key), even in a comment,
 a literal value instead of an `op://` reference, `${VAR}` or `<placeholder>`.
 
 ### Code Style

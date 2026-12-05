@@ -4,8 +4,9 @@
 #
 # Scans an env template for 1Password references (op://...).
 #   - refs present, op installed and signed in -> op run --env-file=FILE -- CMD
-#   - no refs                                  -> export the plain KEY=VALUE lines, run CMD
 #   - refs present, op missing or signed out   -> fail fast (exit 2 / 1)
+#   - no refs                                  -> fail (exit 3); plain env files are
+#                                                 not supported (use ENV_TOOL=none)
 # Inject mode (--inject) renders a config template instead of running CMD:
 #   - op:// refs present          -> op inject -i TEMPLATE -o OUT (mode 0600)
 #   - no refs                    -> copy TEMPLATE to OUT (mode 0600)
@@ -27,8 +28,9 @@
 #   SECRETS_ENV_FILE  Default env template
 #   WITH_SECRETS_OP   1Password CLI binary to use (default: op; for tests)
 #
-# Exit codes: 0 ok, 1 op signed out, 2 op missing, 3 bad arguments,
-#             4 env file or template missing or unreadable; otherwise CMD's exit code.
+# Exit codes: 0 ok, 1 op signed out, 2 op missing, 3 bad arguments or an env
+#             file without op:// refs, 4 env file or template missing or
+#             unreadable; otherwise CMD's exit code.
 
 set -euo pipefail
 
@@ -54,7 +56,7 @@ restore_caller_log_level() {
   fi
 }
 
-usage() { sed -n '3,32p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '3,34p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 
 env_file="${SECRETS_ENV_FILE:-${REPO_ROOT}/op/local.env}"
 op_bin="${WITH_SECRETS_OP:-op}"
@@ -159,43 +161,8 @@ if grep -Eq "${ref_pattern}" "${env_file}"; then
   exec "${op_bin}" run --env-file="${env_file}" -- "$@"
 fi
 
-[[ "${check_only}" == true ]] && exit "${EXIT_SUCCESS}"
+# No references: plain KEY=VALUE env files are not supported. Use op:// refs, or
+# ENV_TOOL=none in manage.sh for plain docker compose.
+log_error "${env_file} has no op:// references; plain env files are not supported."
+die "Add NAME=op://... references, or run manage.sh with ENV_TOOL=none." "${EXIT_INVALID_ARGUMENT}"
 
-# No references: export plain KEY=VALUE lines without evaluating them.
-while IFS= read -r line || [[ -n "${line}" ]]; do
-  [[ "${line}" =~ ^[[:space:]]*(#|$) ]] && continue
-  if [[ "${line}" =~ ^[[:space:]]*(export[[:space:]]+)?([A-Za-z_][A-Za-z0-9_]*)[[:space:]]*=(.*)$ ]]; then
-    name="${BASH_REMATCH[2]}"
-    value="${BASH_REMATCH[3]}"
-    value="${value#"${value%%[![:space:]]*}"}"
-    if [[ "${value}" == \"* ]]; then
-      # Double-quoted: read to the closing quote; \" and \\ are escapes, # is literal
-      parsed=""
-      i=1
-      while ((i < ${#value})); do
-        ch="${value:i:1}"
-        if [[ "${ch}" == "\\" && "${value:i+1:1}" == [\"\\] ]]; then
-          parsed+="${value:i+1:1}"
-          i=$((i + 2))
-          continue
-        fi
-        [[ "${ch}" == '"' ]] && break
-        parsed+="${ch}"
-        i=$((i + 1))
-      done
-      value="${parsed}"
-    elif [[ "${value}" =~ ^\'([^\']*)\' ]]; then
-      # Single-quoted: literal up to the closing quote
-      value="${BASH_REMATCH[1]}"
-    else
-      # Unquoted: drop an inline " # comment" and trailing whitespace
-      [[ "${value}" == \#* ]] && value=""
-      value="${value%%[[:space:]]#*}"
-      value="${value%"${value##*[![:space:]]}"}"
-    fi
-    export "${name}=${value}"
-  fi
-done <"${env_file}"
-
-restore_caller_log_level
-exec "$@"
