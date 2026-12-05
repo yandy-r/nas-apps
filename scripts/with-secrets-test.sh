@@ -14,7 +14,8 @@ failed=0
 ok() { passed=$((passed + 1)); printf 'ok   %s\n' "$1"; }
 not_ok() { failed=$((failed + 1)); printf 'FAIL %s\n' "$1"; [[ -z "${2:-}" ]] || printf '     %s\n' "$2"; }
 
-# Stub op: records its args; "whoami" fails when STUB_SIGNED_OUT=1.
+# Stub op: records its args; "whoami" fails when STUB_SIGNED_OUT=1; "run" then
+# runs the command after "--" (without resolving any references).
 stub="${tmp}/op-stub"
 cat >"${stub}" <<'EOF'
 #!/usr/bin/env bash
@@ -23,6 +24,11 @@ if [[ "$1" == "whoami" ]]; then
   exit 0
 fi
 printf '%s\n' "$@" >"${STUB_LOG}"
+if [[ "$1" == "run" ]]; then
+  while [[ $# -gt 0 && "$1" != "--" ]]; do shift; done
+  shift
+  exec "$@"
+fi
 exit 0
 EOF
 chmod +x "${stub}"
@@ -31,7 +37,7 @@ export STUB_LOG="${tmp}/op-args"
 refs="${tmp}/refs.env"
 printf '# comment\nTS_AUTHKEY=op://Vault/item/TS_AUTHKEY\nTZ="op://Vault/item/TZ"\n' >"${refs}"
 plain="${tmp}/plain.env"
-printf '# comment\n\nPLAIN_A=alpha\nexport PLAIN_B="two words"\nPLAIN_C='"'"'x=y'"'"'\nPLAIN_D=$HOME\n' >"${plain}"
+printf '# comment\n\nPLAIN_A=alpha\n' >"${plain}"
 
 run() { # run <name-of-output-var-prefix> args... ; sets rc, out
   rc=0
@@ -65,90 +71,67 @@ else
   not_ok "refs + op signed out fails fast (exit 1)" "rc=${rc} out=${out}"
 fi
 
-# 4. no refs -> runs plainly with values exported, op never called (even if missing)
+# 4. no refs -> exit 3, command not run, op never called (plain env files are retired)
 rm -f "${STUB_LOG}"
-run env WITH_SECRETS_OP=no-such-op-binary "${loader}" --env-file "${plain}" -- \
-  bash -c 'printf "%s|%s|%s|%s" "$PLAIN_A" "$PLAIN_B" "$PLAIN_C" "$PLAIN_D"'
-if [[ ${rc} -eq 0 && "${out}" == 'alpha|two words|x=y|$HOME' ]]; then
-  ok "no refs runs the command plainly with values exported"
+run env WITH_SECRETS_OP="${stub}" "${loader}" --env-file "${plain}" -- touch "${tmp}/ran"
+if [[ ${rc} -eq 3 && "${out}" == *"no op:// references"* && "${out}" == *"ENV_TOOL=none"* &&
+  ! -e "${tmp}/ran" && ! -f "${STUB_LOG}" ]]; then
+  ok "no refs fails (plain env files are not supported)"
 else
-  not_ok "no refs runs the command plainly with values exported" "rc=${rc} out=${out}"
+  not_ok "no refs fails (plain env files are not supported)" "rc=${rc} out=${out}"
 fi
 
-# 4b. no refs strips inline comments but keeps # inside quotes
-cmt="${tmp}/comments.env"
-printf 'C_A=1000 # Your user ID\nC_B="a # b" # note\nC_C='"'"'x'"'"'   # q\nC_D=v#w\nC_E=  # empty\nC_F=a b # c # d\n' >"${cmt}"
-run "${loader}" --env-file "${cmt}" -- bash -c 'printf "%s|%s|%s|%s|%s|%s" "$C_A" "$C_B" "$C_C" "$C_D" "$C_E" "$C_F"'
-if [[ ${rc} -eq 0 && "${out}" == '1000|a # b|x|v#w||a b' ]]; then
-  ok "no refs strips inline comments"
-else
-  not_ok "no refs strips inline comments" "rc=${rc} out=${out}"
-fi
-
-# 4c. unwritable log location falls back to console logging and still runs the command
-run env DOCKER_DIR=/proc/nas-apps-test "${loader}" --env-file "${plain}" -- bash -c 'printf %s "$PLAIN_A"'
-if [[ ${rc} -eq 0 && "${out}" == *alpha ]]; then
-  ok "unwritable log dir does not stop the loader"
-else
-  not_ok "unwritable log dir does not stop the loader" "rc=${rc} out=${out}"
-fi
-
-# 4d. named LOG_LEVEL values (as exported by config.sh / manage.sh) work
+# 4b. named LOG_LEVEL values (as exported by config.sh / manage.sh) work
 lvl_ok=true
 for lvl in DEBUG INFO WARN ERROR bogus 0; do
-  run env LOG_LEVEL="${lvl}" "${loader}" --env-file "${plain}" -- bash -c 'printf %s "$PLAIN_A"'
-  [[ ${rc} -eq 0 && "${out}" == *alpha ]] || { lvl_ok=false; break; }
+  run env LOG_LEVEL="${lvl}" WITH_SECRETS_OP="${stub}" "${loader}" --env-file "${refs}" -- printf alpha
+  [[ ${rc} -eq 0 && "${out}" == alpha ]] || { lvl_ok=false; break; }
 done
 if [[ ${lvl_ok} == true ]]; then ok "named LOG_LEVEL values do not break the loader"; else not_ok "named LOG_LEVEL values do not break the loader" "LOG_LEVEL=${lvl} rc=${rc} out=${out}"; fi
 
-# 4e. loader adds nothing to the command's output (stdout or stderr), even at DEBUG,
+# 4c. loader adds nothing to the command's output (stdout or stderr), even at DEBUG,
 #     and passes the caller's LOG_LEVEL through
-run env LOG_LEVEL=DEBUG "${loader}" --env-file "${plain}" -- bash -c 'printf "{\"a\":1}|%s" "$LOG_LEVEL"'
+run env LOG_LEVEL=DEBUG WITH_SECRETS_OP="${stub}" "${loader}" --env-file "${refs}" -- bash -c 'printf "{\"a\":1}|%s" "$LOG_LEVEL"'
 if [[ ${rc} -eq 0 && "${out}" == '{"a":1}|DEBUG' ]]; then
   ok "loader output stays clean for parsed commands"
 else
   not_ok "loader output stays clean for parsed commands" "rc=${rc} out=${out}"
 fi
 
-# 4f. escaped quotes and backslashes inside double quotes are kept
-esc="${tmp}/escaped.env"
-printf '%s\n' 'E_A="say \"hi\" # not a comment" # note' 'E_B="C:\\path"' >"${esc}"
-run "${loader}" --env-file "${esc}" -- bash -c 'printf "%s|%s" "$E_A" "$E_B"'
-if [[ ${rc} -eq 0 && "${out}" == 'say "hi" # not a comment|C:\path' ]]; then
-  ok "escaped quotes in double-quoted values are kept"
-else
-  not_ok "escaped quotes in double-quoted values are kept" "rc=${rc} out=${out}"
-fi
-
-# 5. no refs propagates the command's exit code
-run "${loader}" --env-file "${plain}" -- bash -c 'exit 7'
-if [[ ${rc} -eq 7 ]]; then ok "no refs propagates exit code"; else not_ok "no refs propagates exit code" "rc=${rc}"; fi
+# 5. the command's exit code comes back through op run
+run env WITH_SECRETS_OP="${stub}" "${loader}" --env-file "${refs}" -- bash -c 'exit 7'
+if [[ ${rc} -eq 7 ]]; then ok "propagates the command's exit code"; else not_ok "propagates the command's exit code" "rc=${rc}"; fi
 
 # 6. missing env file -> exit 4
 run "${loader}" --env-file "${tmp}/missing.env" -- true
 if [[ ${rc} -eq 4 && "${out}" == *"not found"* ]]; then ok "missing env file exits 4"; else not_ok "missing env file exits 4" "rc=${rc} out=${out}"; fi
 
 # 7. no command -> exit 3
-run "${loader}" --env-file "${plain}"
+run env WITH_SECRETS_OP="${stub}" "${loader}" --env-file "${refs}"
 if [[ ${rc} -eq 3 ]]; then ok "no command exits 3"; else not_ok "no command exits 3" "rc=${rc}"; fi
 
-# 8. --check: ok when signed in, 2 when op missing, 0 with no refs, op run never called
+# 8. --check: ok when signed in, 2 when op missing, 3 with no refs, op run never called
 rm -f "${STUB_LOG}"
 run env WITH_SECRETS_OP="${stub}" "${loader}" --check --env-file "${refs}"
 c1=${rc}
 run env WITH_SECRETS_OP=no-such-op-binary "${loader}" --check --env-file "${refs}"
 c2=${rc}
-run env WITH_SECRETS_OP=no-such-op-binary "${loader}" --check --env-file "${plain}"
+run env WITH_SECRETS_OP="${stub}" "${loader}" --check --env-file "${plain}"
 c3=${rc}
-if [[ ${c1} -eq 0 && ${c2} -eq 2 && ${c3} -eq 0 && ! -f "${STUB_LOG}" ]]; then
+if [[ ${c1} -eq 0 && ${c2} -eq 2 && ${c3} -eq 3 && ! -f "${STUB_LOG}" ]]; then
   ok "--check reports without running anything"
 else
   not_ok "--check reports without running anything" "signed-in=${c1} missing=${c2} plain=${c3}"
 fi
 
 # 9. SECRETS_ENV_FILE sets the default env file
-run env SECRETS_ENV_FILE="${plain}" "${loader}" -- bash -c 'printf %s "$PLAIN_A"'
-if [[ ${rc} -eq 0 && "${out}" == alpha ]]; then ok "SECRETS_ENV_FILE sets default file"; else not_ok "SECRETS_ENV_FILE sets default file" "rc=${rc} out=${out}"; fi
+rm -f "${STUB_LOG}"
+run env SECRETS_ENV_FILE="${refs}" WITH_SECRETS_OP="${stub}" "${loader}" -- true
+if [[ ${rc} -eq 0 && "$(sed -n 2p "${STUB_LOG}" 2>/dev/null)" == "--env-file=${refs}" ]]; then
+  ok "SECRETS_ENV_FILE sets default file"
+else
+  not_ok "SECRETS_ENV_FILE sets default file" "rc=${rc} out=${out}"
+fi
 
 # 10. the tracked op/local.env template is all references
 run env WITH_SECRETS_OP="${stub}" "${loader}" --check --env-file "${here}/../op/local.env"

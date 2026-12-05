@@ -43,13 +43,12 @@ When adding a service, copy an existing pair in `docker-compose.yml`: json-file 
 - Env template: `op/local.env` (tracked, default env file) lists every variable as
   `NAME=op://NasApps/nas-apps-local/NAME`. Values are never committed.
 - Other environments: `op/dev.env`, `op/staging.env`, `op/prod.env` (items `nas-apps-dev`,
-  `nas-apps-staging`, `nas-apps-prod`). If `op/<env>.env` is missing, `manage.sh` falls back to
-  an untracked `.env.<env>` in the repo root.
+  `nas-apps-staging`, `nas-apps-prod`). There is no plain `.env.<env>` fallback.
 - Env file resolution: `--env-file PATH` > environment argument > default `op/local.env`.
 - Loader: `scripts/with-secrets.sh [--env-file FILE] [--check] [--] command [args...]`. With
-  `op://` refs and `op` signed in it runs `op run --env-file=FILE -- command`; with no refs it
-  exports the plain `KEY=VALUE` lines. Refs with `op` missing exit 2, signed out exit 1, missing
-  env file exits 4. `--check` only runs the checks.
+  `op://` refs and `op` signed in it runs `op run --env-file=FILE -- command`. An env file with
+  no refs exits 3 (use `ENV_TOOL=none`), `op` missing exits 2, signed out exits 1, missing env
+  file exits 4. `--check` only runs the checks.
 - Config templates: files an app reads directly live in `op/*.tpl` with
   `{{ op://NasApps/nas-apps-local/NAME }}` refs (e.g. `op/autoscan.yml.tpl`). Render with
   `scripts/with-secrets.sh --inject TEMPLATE --out FILE` (mode 0600; refuses non-ignored paths in
@@ -59,8 +58,7 @@ When adding a service, copy an existing pair in `docker-compose.yml`: json-file 
   `AUTOSCAN_WEBHOOK_PASSWORD` (autoscan template). New variables: add a field to the 1Password
   item and an `op://` line to `op/local.env`, never a value.
 - Policy: `scripts/secrets-policy-check.sh` (`npm run lint:secrets`) runs in CI with `npm test`
-  and shellcheck. It fails on mentions of the retired env tool or its key vars, tracked
-  `.env`/`.env.*` files (except `*.example`), `op/*.env` lines not shaped
+  and shellcheck. It fails on tracked `.env`/`.env.*` files (except `*.example`), `op/*.env` lines not shaped
   `NAME=op://NasApps/nas-apps-<env>/NAME`, workflows reading secrets other than `GITHUB_TOKEN` /
   `OP_SERVICE_ACCOUNT_TOKEN`, or literal values for secret keys in tracked `*.yml`/`*.yaml`/`*.tpl`
   files.

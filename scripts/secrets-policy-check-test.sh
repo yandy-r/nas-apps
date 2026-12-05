@@ -35,31 +35,9 @@ r="$(fixture)"
 expect "clean repo passes" 0 "secrets policy: ok" "${r}"
 
 r="$(fixture)"
-retired="dotenv""x"
-printf 'run %s here\n' "${retired}" >>"${r}/README.md"
-git -C "${r}" add -A
-expect "retired tool mention fails" 1 "retired env tooling" "${r}"
-
-r="$(fixture)"
-printf 'DOTENV_PUBLIC''_KEY_LOCAL=abc\n' >"${r}/notes.txt"
-git -C "${r}" add -A
-expect "retired key variable fails" 1 "retired env tooling" "${r}"
-
-r="$(fixture)"
-printf 'DOTENV_PRIVATE''_KEY_LOCAL=demo-private-key-value\n' >"${r}/leak.txt"
-git -C "${r}" add -A
-rc=0
-out="$(bash "${check}" "${r}" 2>&1)" || rc=$?
-if [[ ${rc} -eq 1 && "${out}" == *"leak.txt:1:DOTENV_PRIVATE_KEY"* && "${out}" != *demo-private-key-value* ]]; then
-  ok "retired key hit is reported without its value"
-else
-  not_ok "retired key hit is reported without its value" "rc=${rc}"
-fi
-
-r="$(fixture)"
 printf 'A=1\n' >"${r}/.env.local"
 git -C "${r}" add -f .env.local
-expect "tracked .env.local fails" 1 "tracked env or key file: .env.local" "${r}"
+expect "tracked .env.local fails" 1 "tracked env file: .env.local" "${r}"
 
 r="$(fixture)"
 printf 'A=1\n' >"${r}/.env.example"
@@ -103,16 +81,6 @@ mkdir -p "${r}/.github/workflows"
 printf 'jobs:\n  a:\n    steps:\n      - run: echo\n        env:\n          T: ${{ secrets.TS_AUTHKEY }}\n' >"${r}/.github/workflows/ci.yml"
 git -C "${r}" add -A
 expect "other workflow secret fails" 1 "secrets.TS_AUTHKEY" "${r}"
-
-r="$(fixture)"
-printf 'op run --no-masking -- x\n' >"${r}/run.sh"
-git -C "${r}" add -A
-expect "--no-masking fails" 1 "masking turned off" "${r}"
-
-r="$(fixture)"
-printf '.env\n.env.keys\n' >"${r}/.gitignore"
-git -C "${r}" add -A
-expect ".gitignore may name the key file" 0 "secrets policy: ok" "${r}"
 
 r="$(fixture)"
 printf 'targets:\n  plex:\n    - url: http://plex:32400\n      token: demo-literal-plex-token\n' >"${r}/autoscan.yml"

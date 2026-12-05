@@ -44,8 +44,8 @@ Usage: ${SCRIPT_NAME} [ENVIRONMENT] <command> [OPTIONS]
 
 ENVIRONMENT (optional; picks the env file):
     local | dev | staging | prod
-                        op/<env>.env, else an untracked .env.<env> in the
-                        project root. Default: op/local.env
+                        op/<env>.env (op:// references only).
+                        Default: op/local.env
 
 COMMANDS:
     pull                Pull images
@@ -206,9 +206,6 @@ resolve_env_file() {
     ENV_FILE_PATH="$(abs_path "${CUSTOM_ENV_FILE}")"
   elif [[ -n "${ENVIRONMENT}" ]]; then
     ENV_FILE_PATH="${PROJECT_ROOT}/op/${ENVIRONMENT}.env"
-    if [[ ! -f "${ENV_FILE_PATH}" ]] && [[ -f "${PROJECT_ROOT}/.env.${ENVIRONMENT}" ]]; then
-      ENV_FILE_PATH="${PROJECT_ROOT}/.env.${ENVIRONMENT}"
-    fi
   else
     ENV_FILE_PATH="${PROJECT_ROOT}/op/local.env"
   fi
@@ -221,12 +218,14 @@ validate_prerequisites() {
 
   case "${ENV_TOOL}" in
   op)
-    # with-secrets.sh needs op only when the env file has op:// references
+    # with-secrets.sh needs op signed in and an env file of op:// references
     if [[ -f "${ENV_FILE_PATH}" ]]; then
       local check_rc=0
       "${PROJECT_ROOT}/scripts/with-secrets.sh" --check --env-file "${ENV_FILE_PATH}" || check_rc=$?
       if [[ ${check_rc} -eq 2 ]]; then
         die "1Password CLI (op) is required for ${ENV_FILE_PATH}" "${EXIT_MISSING_DEPENDENCY}"
+      elif [[ ${check_rc} -eq 3 ]]; then
+        die "${ENV_FILE_PATH} has no op:// references (use ENV_TOOL=none for plain docker compose)" "${EXIT_INVALID_ARGUMENT}"
       elif [[ ${check_rc} -ne 0 ]]; then
         die "Secrets loader check failed for ${ENV_FILE_PATH}" "${EXIT_GENERAL_ERROR}"
       fi

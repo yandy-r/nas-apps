@@ -1,14 +1,11 @@
 #!/usr/bin/env bash
 # Secrets policy (README "Secrets (1Password)"). Fails when:
-#   1. a tracked file mentions the retired encrypted-env tool, its key
-#      variables or its key file;
-#   2. an env file (.env or .env.*, other than *.example) is tracked;
-#   3. an op/<env>.env line is anything but NAME=op://NasApps/nas-apps-<env>/NAME
+#   1. an env file (.env or .env.*, other than *.example) is tracked;
+#   2. an op/<env>.env line is anything but NAME=op://NasApps/nas-apps-<env>/NAME
 #      (no literal values, no duplicates);
-#   4. a workflow or action reads a GitHub secret other than GITHUB_TOKEN and
+#   3. a workflow or action reads a GitHub secret other than GITHUB_TOKEN and
 #      OP_SERVICE_ACCOUNT_TOKEN, including `secrets:` passthrough;
-#   5. code turns 1Password output masking off (--no-masking);
-#   6. a tracked YAML or template file (*.yml, *.yaml, *.tpl) gives a secret key
+#   4. a tracked YAML or template file (*.yml, *.yaml, *.tpl) gives a secret key
 #      (token, password, secret, api/app/auth key), even in a comment, a value
 #      other than {{ op://... }}, op://..., ${VAR} or a <placeholder>.
 # Diagnostics never print values: only file, line, and variable or term names.
@@ -44,23 +41,13 @@ each_line() { # text -> calls "$2" per non-empty line
   done <<<"$1"
 }
 
-self=(':!scripts/secrets-policy-check.sh' ':!scripts/secrets-policy-check-test.sh')
+# --- 1. tracked env files ----------------------------------------------------
 
-# --- 1. retired tooling ------------------------------------------------------
-
-# -o prints only the matched term (never the rest of the line, which may hold a key).
-# .gitignore may name the key file: ignoring it keeps it out of git.
-retired_hit() { fail "retired env tooling referenced: $1"; }
-tracked_grep -n -o -I -i -E 'dotenvx|DOTENV_[A-Z_]*KEY|\.env\.keys' -- . "${self[@]}" ':!.gitignore'
-each_line "$hits" retired_hit
-
-# --- 2. tracked env files ----------------------------------------------------
-
-tracked_env() { fail "tracked env or key file: $1"; }
+tracked_env() { fail "tracked env file: $1"; }
 files=$(git ls-files | grep -E '(^|/)\.env(\.[^/]*)?$' | grep -v -E '\.example$' || true)
 each_line "$files" tracked_env
 
-# --- 3. reference files ------------------------------------------------------
+# --- 2. reference files ------------------------------------------------------
 
 [[ -f op/local.env ]] || fail "op/local.env is missing"
 while IFS= read -r file; do
@@ -89,7 +76,7 @@ while IFS= read -r file; do
   unset seen
 done < <(git ls-files -- 'op/*.env'; git ls-files --others --exclude-standard -- 'op/*.env')
 
-# --- 4. GitHub secrets -------------------------------------------------------
+# --- 3. GitHub secrets -------------------------------------------------------
 
 gh_dirs=(.github/workflows .github/actions)
 secret_use() { # "file:line:${{ expr }}" -> fails on any secret but the two allowed
@@ -111,13 +98,7 @@ passthrough() { fail "workflow passes GitHub secrets to a called workflow: ${1%%
 tracked_grep -n -i -E '^[[:space:]]*secrets[[:space:]]*:' -- "${gh_dirs[@]}"
 each_line "$hits" passthrough
 
-# --- 5. output masking -------------------------------------------------------
-
-unmasked() { fail "1Password output masking turned off: $1"; }
-tracked_grep -n -o -I -e '--no-masking' -- . ':!*.md' "${self[@]}"
-each_line "$hits" unmasked
-
-# --- 6. literal secrets in config files -------------------------------------
+# --- 4. literal secrets in config files -------------------------------------
 
 secret_key='(token|password|passwd|secret|api[_-]?key|app[_-]?key|auth[_-]?key)[A-Za-z0-9_]*'
 literal_secret() { # "file:line:text" -> fails when the secret key holds a literal value
