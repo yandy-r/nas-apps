@@ -409,7 +409,7 @@ export ENV_TOOL=none
 ```yaml
 # Tailscale sidecar
 new-service-ts:
-  image: tailscale/tailscale:latest
+  image: tailscale/tailscale:v1.104.7
   hostname: new-service-ts
   container_name: new-service-ts
   restart: unless-stopped
