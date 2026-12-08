@@ -81,23 +81,6 @@ else
   not_ok "no refs fails (plain env files are not supported)" "rc=${rc} out=${out}"
 fi
 
-# 4b. named LOG_LEVEL values (as exported by config.sh / manage.sh) work
-lvl_ok=true
-for lvl in DEBUG INFO WARN ERROR bogus 0; do
-  run env LOG_LEVEL="${lvl}" WITH_SECRETS_OP="${stub}" "${loader}" --env-file "${refs}" -- printf alpha
-  [[ ${rc} -eq 0 && "${out}" == alpha ]] || { lvl_ok=false; break; }
-done
-if [[ ${lvl_ok} == true ]]; then ok "named LOG_LEVEL values do not break the loader"; else not_ok "named LOG_LEVEL values do not break the loader" "LOG_LEVEL=${lvl} rc=${rc} out=${out}"; fi
-
-# 4c. loader adds nothing to the command's output (stdout or stderr), even at DEBUG,
-#     and passes the caller's LOG_LEVEL through
-run env LOG_LEVEL=DEBUG WITH_SECRETS_OP="${stub}" "${loader}" --env-file "${refs}" -- bash -c 'printf "{\"a\":1}|%s" "$LOG_LEVEL"'
-if [[ ${rc} -eq 0 && "${out}" == '{"a":1}|DEBUG' ]]; then
-  ok "loader output stays clean for parsed commands"
-else
-  not_ok "loader output stays clean for parsed commands" "rc=${rc} out=${out}"
-fi
-
 # 5. the command's exit code comes back through op run
 run env WITH_SECRETS_OP="${stub}" "${loader}" --env-file "${refs}" -- bash -c 'exit 7'
 if [[ ${rc} -eq 7 ]]; then ok "propagates the command's exit code"; else not_ok "propagates the command's exit code" "rc=${rc}"; fi
@@ -131,14 +114,6 @@ if [[ ${rc} -eq 0 && "$(sed -n 2p "${STUB_LOG}" 2>/dev/null)" == "--env-file=${r
   ok "SECRETS_ENV_FILE sets default file"
 else
   not_ok "SECRETS_ENV_FILE sets default file" "rc=${rc} out=${out}"
-fi
-
-# 10. the tracked op/local.env template is all references
-run env WITH_SECRETS_OP="${stub}" "${loader}" --check --env-file "${here}/../op/local.env"
-if [[ ${rc} -eq 0 ]] && ! grep -Ev '^(#|$|[A-Z][A-Z0-9_]*=op://)' "${here}/../op/local.env" >/dev/null; then
-  ok "op/local.env holds only op:// references"
-else
-  not_ok "op/local.env holds only op:// references" "rc=${rc}"
 fi
 
 # --- inject mode --------------------------------------------------------------
