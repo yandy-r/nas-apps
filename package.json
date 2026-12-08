@@ -1,8 +1,8 @@
 {
-  "name": "rfamily-apps",
+  "name": "nas-apps",
   "version": "1.0.0",
   "private": true,
-  "decription": "A collection of self hosted web applications for family use.",
+  "description": "A collection of self hosted web applications for family use.",
   "scripts": {
     "pull": "bash manage.sh pull --verbose --yes",
     "pull:service": "bash manage.sh pull --verbose --yes --service",
@@ -10,9 +10,6 @@
     "deploy": "bash manage.sh deploy --verbose --yes",
     "deploy:service": "bash manage.sh deploy --verbose --yes --service",
     "deploy:services": "bash manage.sh deploy --verbose --yes --services",
-    "start": "bash manage.sh deploy --verbose --yes",
-    "start:service": "bash manage.sh deploy --verbose --yes --service",
-    "start:services": "bash manage.sh deploy --verbose --yes --services",
     "stop": "bash manage.sh stop --verbose --yes",
     "stop:service": "bash manage.sh stop --verbose --yes --service",
     "stop:services": "bash manage.sh stop --verbose --yes --services",

@@ -24,8 +24,6 @@ RECREATE_CONTAINERS="${RECREATE_CONTAINERS:-changed}" # always | never | changed
 ENV_TOOL="${ENV_TOOL:-op}"
 
 # Advanced
-DRY_RUN="${DRY_RUN:-false}"                   # show what would happen, do nothing
-VERBOSE="${VERBOSE:-false}"                   # verbose output
 COMPOSE_PROJECT_NAME="${COMPOSE_PROJECT_NAME:-}" # empty = compose default (directory name)
 STOP_TIMEOUT="${STOP_TIMEOUT:-10}"            # seconds before containers are killed
 REMOVE_ORPHANS="${REMOVE_ORPHANS:-true}"      # remove containers not in the compose file

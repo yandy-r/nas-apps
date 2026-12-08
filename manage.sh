@@ -134,11 +134,9 @@ parse_arguments() {
       ;;
     -v | --verbose)
       export LOG_LEVEL="${LOG_LEVEL_DEBUG}"
-      export VERBOSE=true
       ;;
     -d | --dry-run)
       DRY_RUN_MODE=true
-      export DRY_RUN=true
       log_info "Dry run mode enabled - no changes will be made"
       ;;
     -y | --yes) SKIP_CONFIRMATION=true ;;
