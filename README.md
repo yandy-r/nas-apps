@@ -152,7 +152,7 @@ SPEEDTEST_APP_KEY=base64:xxxxx   # Speedtest Tracker app key
 **Config file templates (`op inject`).** A config file an app reads directly (not through
 environment variables) is kept as a template under `op/` with `{{ op://... }}` references.
 `scripts/with-secrets.sh --inject` renders it with `op inject` to a path outside the repo
-(or a git-ignored one), mode `0600`:
+(or a git-ignored one), mode `0600`. A template with no `op://` references is refused (exit 3):
 
 ```bash
 # Autoscan: fields AUTOSCAN_PLEX_TOKEN and AUTOSCAN_WEBHOOK_PASSWORD in nas-apps-local
