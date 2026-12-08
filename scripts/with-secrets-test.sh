@@ -156,13 +156,18 @@ else
   not_ok "--inject treats unenclosed op:// refs as refs" "rc=${rc}"
 fi
 
-# 13. no refs -> plain copy with mode 0600, op never called
-run env WITH_SECRETS_OP=no-such-op-binary "${loader}" --inject "${plain_tpl}" --out "${tmp}/plain.yml"
-mode="$(stat -c %a "${tmp}/plain.yml" 2>/dev/null || stat -f %Lp "${tmp}/plain.yml" 2>/dev/null || true)"
-if [[ ${rc} -eq 0 && "$(cat "${tmp}/plain.yml" 2>/dev/null)" == 'port: 3030' && "${mode}" == 600 ]]; then
-  ok "--inject without refs copies the template (mode 0600)"
+# 13. no refs -> exit 3 (fail closed), nothing written, op never called; --check too
+rm -f "${STUB_LOG}"
+run env WITH_SECRETS_OP="${stub}" "${loader}" --inject "${plain_tpl}" --out "${tmp}/plain.yml"
+n1=${rc}
+n1_out="${out}"
+run env WITH_SECRETS_OP="${stub}" "${loader}" --check --inject "${plain_tpl}" --out "${tmp}/plain.yml"
+n2=${rc}
+if [[ ${n1} -eq 3 && ${n2} -eq 3 && "${n1_out}" == *"no op:// references"* &&
+  ! -e "${tmp}/plain.yml" && ! -f "${STUB_LOG}" ]]; then
+  ok "--inject without refs fails closed (exit 3, nothing written)"
 else
-  not_ok "--inject without refs copies the template (mode 0600)" "rc=${rc} mode=${mode}"
+  not_ok "--inject without refs fails closed (exit 3, nothing written)" "rc=${n1} check=${n2} out=${n1_out}"
 fi
 
 # 14. refuses a non-ignored output path inside the repo
@@ -177,8 +182,9 @@ rm -f "${inrepo}"
 
 # 15. a git-ignored path inside the repo is allowed
 ignored="${here}/../with-secrets-test.rendered.yml"
-run env WITH_SECRETS_OP="${stub}" "${loader}" --inject "${plain_tpl}" --out "${ignored}"
-if [[ ${rc} -eq 0 && -f "${ignored}" ]]; then
+rm -f "${STUB_LOG}"
+run env WITH_SECRETS_OP="${stub}" "${loader}" --inject "${tpl}" --out "${ignored}"
+if [[ ${rc} -eq 0 && "$(sed -n 3p "${STUB_LOG}" 2>/dev/null)" == "--out-file=${ignored}" ]]; then
   ok "--inject writes to a git-ignored path inside the repo"
 else
   not_ok "--inject writes to a git-ignored path inside the repo" "rc=${rc} out=${out}"

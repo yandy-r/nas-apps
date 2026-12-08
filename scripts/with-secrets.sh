@@ -9,7 +9,7 @@
 #                                                 not supported (use ENV_TOOL=none)
 # Inject mode (--inject) renders a config template instead of running CMD:
 #   - op:// refs present          -> op inject -i TEMPLATE -o OUT (mode 0600)
-#   - no refs                    -> copy TEMPLATE to OUT (mode 0600)
+#   - no refs                    -> fail (exit 3); nothing is written
 #   OUT may not be inside this repository unless git ignores it.
 # Values are never printed.
 #
@@ -29,8 +29,8 @@
 #   WITH_SECRETS_OP   1Password CLI binary to use (default: op; for tests)
 #
 # Exit codes: 0 ok, 1 op signed out, 2 op missing, 3 bad arguments or an env
-#             file without op:// refs, 4 env file or template missing or
-#             unreadable; otherwise CMD's exit code.
+#             file or template without op:// refs, 4 env file or template
+#             missing or unreadable; otherwise CMD's exit code.
 
 set -euo pipefail
 
@@ -126,10 +126,9 @@ if [[ -n "${inject_template}" || -n "${inject_out}" ]]; then
     [[ "${check_only}" == true ]] && exit 0
     exec "${op_bin}" inject --in-file="${inject_template}" --out-file="${inject_out}" --file-mode=0600 --force
   fi
-  [[ "${check_only}" == true ]] && exit 0
-  (umask 077 && cp -- "${inject_template}" "${inject_out}")
-  chmod 600 -- "${inject_out}"
-  exit 0
+  # No references: fail closed rather than copy the template as-is.
+  die 3 "${inject_template} has no op:// references; refusing to render it." \
+    "Add {{ op://... }} references, or copy the file yourself if it holds no secrets."
 fi
 
 if [[ "${check_only}" == false && $# -eq 0 ]]; then

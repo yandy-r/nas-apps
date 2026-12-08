@@ -52,7 +52,7 @@ When adding a service, copy an existing pair in `docker-compose.yml`: json-file 
 - Config templates: files an app reads directly live in `op/*.tpl` with
   `{{ op://NasApps/nas-apps-local/NAME }}` refs (e.g. `op/autoscan.yml.tpl`). Render with
   `scripts/with-secrets.sh --inject TEMPLATE --out FILE` (mode 0600; refuses non-ignored paths in
-  the repo) or `npm run render:autoscan -- FILE`. `op inject` resolves refs in comments too, so
+  the repo and templates with no `op://` refs, exit 3) or `npm run render:autoscan -- FILE`. `op inject` resolves refs in comments too, so
   every named field must exist.
 - Secrets in use: `TS_AUTHKEY`, `SPEEDTEST_APP_KEY` (compose), `AUTOSCAN_PLEX_TOKEN`,
   `AUTOSCAN_WEBHOOK_PASSWORD` (autoscan template). New variables: add a field to the 1Password
