@@ -9,14 +9,8 @@
 # Usage:
 #   source "$(dirname "${BASH_SOURCE[0]}")/utils.sh"
 #
-# Author: RFamily Apps Project
+# Author: nas-apps
 # License: MIT
-
-# Prevent multiple sourcing
-if [[ -n "${UTILS_SH_LOADED:-}" ]]; then
-    return 0
-fi
-readonly UTILS_SH_LOADED=1
 
 # Exit codes
 # shellcheck disable=SC2034 # Used by scripts that source this library.
@@ -62,9 +56,6 @@ esac
 SCRIPT_NAME="$(basename "${0}")"
 # shellcheck disable=SC2034 # Used by scripts that source this library.
 readonly SCRIPT_NAME
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-# shellcheck disable=SC2034 # Used by scripts that source this library.
-readonly SCRIPT_DIR
 SCRIPT_START_TIME="$(date +%s)"
 # shellcheck disable=SC2034 # Used by scripts that source this library.
 readonly SCRIPT_START_TIME
@@ -164,15 +155,13 @@ log_debug() {
 #
 # Arguments:
 #   $1 - Section title
-#   $2 - Optional: Character to use for border (default: =)
 #------------------------------------------------------------------------------
 print_section() {
     local title="${1}"
-    local border_char="${2:-=}"
     local border_length=80
     
     local border
-    border="$(printf '%*s' "${border_length}" '' | tr ' ' "${border_char}")"
+    border="$(printf '%*s' "${border_length}" '' | tr ' ' '=')"
     
     if [[ -t 1 ]]; then
         echo -e "\n${COLOR_BOLD}${COLOR_CYAN}${border}${COLOR_RESET}"
@@ -267,12 +256,8 @@ check_docker() {
         die "Docker daemon is not running" "${EXIT_GENERAL_ERROR}"
     fi
     
-    if docker compose version >/dev/null 2>&1; then
-        log_debug "Docker Compose plugin detected"
-    elif command_exists docker-compose; then
-        log_debug "Docker Compose standalone detected"
-    else
-        die "Docker Compose is not installed" "${EXIT_MISSING_DEPENDENCY}"
+    if ! docker compose version >/dev/null 2>&1; then
+        die "Docker Compose plugin is not installed" "${EXIT_MISSING_DEPENDENCY}"
     fi
     
     log_success "Docker and Docker Compose are available"

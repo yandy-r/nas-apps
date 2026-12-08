@@ -23,15 +23,15 @@ When adding a service, copy an existing pair in `docker-compose.yml`: json-file 
 ## Scripts
 
 - `manage.sh`: commands `pull`, `deploy`, `stop`, `rebuild`, `delete`, `prune`, `status`
-  (`start` is only an npm alias for `deploy`). Optional first argument `local|dev|staging|prod`.
+  (no `start`; use `deploy`). Optional first argument `local|dev|staging|prod`.
   Default compose and env files resolve from the project root.
 - `scripts/utils.sh`: logging (`log_info`, `log_warn`, `log_error`, `log_success`,
   `log_debug`, `print_section`), errors (`setup_error_handling` for exit 130 on Ctrl-C, `die`),
   checks (`command_exists`, `require_commands`, `check_docker`, `validate_env_file`,
   `validate_compose_file`), `confirm`, and the `EXIT_*` codes.
-- `scripts/config.sh`: the 14 defaults `manage.sh` reads (`LOG_LEVEL`, `PRUNE_*`,
+- `scripts/config.sh`: the 12 defaults `manage.sh` reads (`LOG_LEVEL`, `PRUNE_*`,
   `PULL_BEFORE_START`, `PULL_TIMEOUT`, `START_TIMEOUT`, `RECREATE_CONTAINERS`, `ENV_TOOL`,
-  `DRY_RUN`, `VERBOSE`, `COMPOSE_PROJECT_NAME`, `STOP_TIMEOUT`, `REMOVE_ORPHANS`); env vars
+  `COMPOSE_PROJECT_NAME`, `STOP_TIMEOUT`, `REMOVE_ORPHANS`); env vars
   override them.
 - In `manage.sh`, build compose commands with `build_compose_command` and filter loader/compose
   noise from piped output with `strip_noise`; don't hand-roll either.

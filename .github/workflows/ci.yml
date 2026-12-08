@@ -25,4 +25,4 @@ jobs:
         run: >-
           shellcheck scripts/with-secrets.sh scripts/with-secrets-test.sh
           scripts/secrets-policy-check.sh scripts/secrets-policy-check-test.sh
-          start-apps.sh stop-apps.sh manage.sh scripts/utils.sh scripts/config.sh
+          manage.sh scripts/utils.sh scripts/config.sh

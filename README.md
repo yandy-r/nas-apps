@@ -203,8 +203,7 @@ npm run deploy:services -- uptime-kuma,speedtest-tracker  # Deploy multiple
 # Pull
 npm run pull                # Pull latest images
 
-# Start/Stop
-npm run start               # Start all services (alias for deploy)
+# Stop
 npm run stop                # Stop all services
 npm run stop:service -- uptime-kuma
 
@@ -261,8 +260,7 @@ npm test                    # Loader and policy-check tests
 | `prune`   | Stop, remove, and delete images    |
 | `status`  | Service status; add `--health` and/or `--stats` |
 
-`start` is only an npm alias (`npm run start` runs `manage.sh deploy`); `./manage.sh start` is
-not a command.
+There is no `start` command; use `deploy`.
 
 ### Common Options
 
@@ -611,7 +609,6 @@ nas-apps/
 ├── docker-compose.yml           # Service definitions
 ├── manage.sh                    # Main management script
 ├── package.json                 # NPM script shortcuts
-├── start-apps.sh / stop-apps.sh # Minimal pull+up / down via with-secrets.sh and sudo
 ├── .github/workflows/ci.yml     # CI: secrets policy check, tests, shellcheck
 ├── op/
 │   ├── local.env                # 1Password references (op://NasApps/nas-apps-local/NAME)
