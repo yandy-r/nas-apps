@@ -14,6 +14,12 @@ x-ts: &ts
   networks:
     apps: {}
   logging: *logging
+  environment: &ts-env
+    TS_AUTHKEY: ${TS_AUTHKEY}
+    TS_STATE_DIR: /var/lib/tailscale
+    TS_SERVE_CONFIG: /config/config.json
+    TS_ACCEPT_DNS: "true"
+    TS_EXTRA_ARGS: --accept-routes=false --advertise-tags=tag:docker,tag:network
 
 services:
   uptime-kuma-ts:
@@ -21,13 +27,9 @@ services:
     hostname: uptime-kuma-ts
     container_name: uptime-kuma-ts
     environment:
-      - TS_AUTHKEY=${TS_AUTHKEY}
-      - TS_STATE_DIR=/var/lib/tailscale
-      - TS_SERVE_CONFIG=/config/config.json
-      - TS_USERSPACE=false
-      - TS_HOSTNAME=uptime-kuma
-      - TS_ACCEPT_DNS=true
-      - TS_EXTRA_ARGS=--accept-routes=false --accept-dns=true --advertise-tags=tag:docker,tag:network
+      <<: *ts-env
+      TS_HOSTNAME: uptime-kuma
+      TS_USERSPACE: "false"
     volumes:
       - ${DOCKER_DIR}/uptime-kuma-ts:/var/lib/tailscale
       - ./config/tailscale/uptime-kuma-ts:/config
@@ -56,13 +58,9 @@ services:
     hostname: speedtest-ts
     container_name: speedtest-ts
     environment:
-      - TS_AUTHKEY=${TS_AUTHKEY}
-      - TS_STATE_DIR=/var/lib/tailscale
-      - TS_SERVE_CONFIG=/config/config.json
-      - TS_USERSPACE=true
-      - TS_HOSTNAME=speedtest
-      - TS_ACCEPT_DNS=false
-      - TS_EXTRA_ARGS=--accept-routes=false --accept-dns=true --advertise-tags=tag:docker,tag:network
+      <<: *ts-env
+      TS_HOSTNAME: speedtest
+      TS_USERSPACE: "true"
     volumes:
       - ${DOCKER_DIR}/speedtest-ts:/var/lib/tailscale
       - ./config/tailscale/speedtest-ts:/config
@@ -78,8 +76,6 @@ services:
       PGID: ${PGID}
       APP_KEY: ${SPEEDTEST_APP_KEY}
       DB_CONNECTION: sqlite
-      SPEEDTEST_SCHEDULER:
-      SPEEDTEST_SERVERS:
     volumes:
       - ${DOCKER_DIR}/speedtest-tracker:/config
     image: lscr.io/linuxserver/speedtest-tracker:v1.15.3-ls185
@@ -89,13 +85,9 @@ services:
     hostname: stirling-ts
     container_name: stirling-ts
     environment:
-      - TS_AUTHKEY=${TS_AUTHKEY}
-      - TS_STATE_DIR=/var/lib/tailscale
-      - TS_SERVE_CONFIG=/config/config.json
-      - TS_USERSPACE=false
-      - TS_HOSTNAME=stirling
-      - TS_ACCEPT_DNS=true
-      - TS_EXTRA_ARGS=--accept-routes=false --accept-dns=true --advertise-tags=tag:docker,tag:network
+      <<: *ts-env
+      TS_HOSTNAME: stirling
+      TS_USERSPACE: "false"
     volumes:
       - ${DOCKER_DIR}/stirling-ts:/var/lib/tailscale
       - ./config/tailscale/stirling-ts:/config
