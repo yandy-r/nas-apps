@@ -21,6 +21,7 @@
 - **Error handling**: Use `setup_error_handling` early; use `die "message"` not raw `exit`
 - **Logging**: Use `log_info`, `log_warn`, `log_error`, `log_success`, `log_debug` (never echo/printf to user)
 - **Exit codes**: Use constants from utils.sh (`EXIT_SUCCESS`, `EXIT_GENERAL_ERROR`, `EXIT_MISSING_DEPENDENCY`, etc.)
+- **Exception**: `scripts/with-secrets.sh` is standalone. It wraps commands whose output callers parse, so it does not source `utils.sh` and must not change `LOG_LEVEL`. It has its own `die <code> <line>...`, which writes only to stderr, and uses the exit codes listed in its header.
 - **Prerequisites**: Call `check_docker` / `require_commands` before operations; 1Password is checked by `scripts/with-secrets.sh --check`
 - **Comments**: Use shellcheck directives (`# shellcheck source=...`) and function documentation headers
 - **Readonly variables**: Use `readonly` for constants and script-level configuration
