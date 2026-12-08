@@ -405,27 +405,19 @@ export ENV_TOOL=none
 
 ### 1. Update docker-compose.yml
 
+Reuse the `x-ts` (sidecar image, restart, network, logging), `ts-env` (shared Tailscale
+environment) and `x-logging` anchors already defined at the top of `docker-compose.yml`:
+
 ```yaml
 # Tailscale sidecar
 new-service-ts:
-  image: tailscale/tailscale:v1.104.7
+  <<: *ts
   hostname: new-service-ts
   container_name: new-service-ts
-  restart: unless-stopped
-  networks:
-    apps: {}
-  logging:
-    driver: json-file
-    options:
-      max-file: ${DOCKERLOGGING_MAXFILE}
-      max-size: ${DOCKERLOGGING_MAXSIZE}
   environment:
-    - TS_AUTHKEY=${TS_AUTHKEY}
-    - TS_STATE_DIR=/var/lib/tailscale
-    - TS_SERVE_CONFIG=/config/config.json
-    - TS_HOSTNAME=new-service
-    - TS_ACCEPT_DNS=false
-    - TS_EXTRA_ARGS=--accept-routes=false --accept-dns=false --advertise-tags=tag:docker
+    <<: *ts-env
+    TS_HOSTNAME: new-service
+    TS_USERSPACE: "false"
   volumes:
     - ${DOCKER_DIR}/new-service-ts:/var/lib/tailscale
     - ./config/tailscale/new-service-ts:/config
@@ -439,11 +431,7 @@ new-service:
   container_name: new-service
   restart: unless-stopped
   network_mode: "service:new-service-ts"
-  logging:
-    driver: json-file
-    options:
-      max-file: ${DOCKERLOGGING_MAXFILE}
-      max-size: ${DOCKERLOGGING_MAXSIZE}
+  logging: *logging
   environment:
     TZ: ${TZ}
     PUID: ${PUID}
@@ -452,6 +440,8 @@ new-service:
     - ${DOCKER_DIR}/new-service:/data
   image: your-image:latest
 ```
+
+With `TS_USERSPACE: "true"` the sidecar needs no `devices` or `cap_add` (see `speedtest-ts`).
 
 ### 2. Create Tailscale Configuration
 
