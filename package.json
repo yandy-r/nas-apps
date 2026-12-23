@@ -29,7 +29,6 @@
     "status:services": "bash manage.sh status --services",
     "logs": "bash scripts/with-secrets.sh -- docker compose logs",
     "logs:follow": "bash scripts/with-secrets.sh -- docker compose logs --follow",
-    "render:autoscan": "bash scripts/with-secrets.sh --inject op/autoscan.yml.tpl --out",
     "lint:secrets": "bash scripts/secrets-policy-check.sh",
     "test": "bash scripts/with-secrets-test.sh && bash scripts/secrets-policy-check-test.sh"
   }

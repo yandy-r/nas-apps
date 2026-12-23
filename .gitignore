@@ -4,7 +4,7 @@
 *.env.local
 *.env.bak
 !*.example
-# Rendered config files (scripts/with-secrets.sh --inject) hold real values.
+# Previously rendered configs may contain secrets.
 *.rendered.yml
 *.rendered.yaml
 autoscan.yml

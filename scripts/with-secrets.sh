@@ -7,20 +7,13 @@
 #   - refs present, op missing or signed out   -> fail fast (exit 2 / 1)
 #   - no refs                                  -> fail (exit 3); plain env files are
 #                                                 not supported (use ENV_TOOL=none)
-# Inject mode (--inject) renders a config template instead of running CMD:
-#   - op:// refs present          -> op inject -i TEMPLATE -o OUT (mode 0600)
-#   - no refs                    -> fail (exit 3); nothing is written
-#   OUT may not be inside this repository unless git ignores it.
 # Values are never printed.
 #
 # Usage:
 #   scripts/with-secrets.sh [--env-file FILE] [--check] [--] command [args...]
-#   scripts/with-secrets.sh --inject TEMPLATE --out FILE [--check]
 #
 # Options:
 #   --env-file FILE   Env template (default: $SECRETS_ENV_FILE or op/local.env)
-#   --inject TEMPLATE Render TEMPLATE (e.g. op/autoscan.yml.tpl) with op inject
-#   --out FILE        Where --inject writes the rendered file
 #   --check           Only run the checks above, then exit 0 if CMD could run
 #   -h, --help        Show this help
 #
@@ -29,8 +22,8 @@
 #   WITH_SECRETS_OP   1Password CLI binary to use (default: op; for tests)
 #
 # Exit codes: 0 ok, 1 op signed out, 2 op missing, 3 bad arguments or an env
-#             file or template without op:// refs, 4 env file or template
-#             missing or unreadable; otherwise CMD's exit code.
+#             file without op:// refs, 4 env file missing or unreadable,
+#             otherwise CMD's exit code.
 
 set -euo pipefail
 
@@ -45,13 +38,11 @@ die() { # die <exit-code> <line>...
   exit "$1"
 }
 
-usage() { sed -n '3,34p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '3,27p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 
 env_file="${SECRETS_ENV_FILE:-${REPO_ROOT}/op/local.env}"
 op_bin="${WITH_SECRETS_OP:-op}"
 check_only=false
-inject_template=""
-inject_out=""
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -62,15 +53,6 @@ while [[ $# -gt 0 ]]; do
     ;;
   --env-file=*)
     env_file="${1#*=}"
-    shift
-    ;;
-  --inject | --out)
-    [[ $# -ge 2 ]] || die 3 "$1 needs a path"
-    if [[ "$1" == --inject ]]; then inject_template="$2"; else inject_out="$2"; fi
-    shift 2
-    ;;
-  --inject=* | --out=*)
-    if [[ "$1" == --inject=* ]]; then inject_template="${1#*=}"; else inject_out="${1#*=}"; fi
     shift
     ;;
   --check)
@@ -103,33 +85,6 @@ require_op() { # require_op <file>
       "or export OP_SERVICE_ACCOUNT_TOKEN, then retry."
   fi
 }
-
-if [[ -n "${inject_template}" || -n "${inject_out}" ]]; then
-  [[ -n "${inject_template}" && -n "${inject_out}" ]] ||
-    die 3 "--inject and --out go together (see --help)"
-  [[ $# -eq 0 ]] || die 3 "--inject does not run a command"
-  if [[ ! -f "${inject_template}" || ! -r "${inject_template}" ]]; then
-    die 4 "template not found or unreadable: ${inject_template}"
-  fi
-  out_dir="$(dirname "${inject_out}")"
-  [[ -d "${out_dir}" ]] || die 4 "output directory does not exist: ${out_dir}"
-  out_abs="$(cd "${out_dir}" && pwd -P)/$(basename "${inject_out}")"
-  repo_abs="$(cd "${REPO_ROOT}" && pwd -P)"
-  # The rendered file holds real values: never let it land where git would track it.
-  if [[ "${out_abs}" == "${repo_abs}/"* ]] &&
-    ! git -C "${repo_abs}" check-ignore -q --no-index -- "${out_abs}" 2>/dev/null; then
-    die 3 "refusing to write rendered secrets inside the repo: ${inject_out} is not git-ignored"
-  fi
-  # Enclosed ({{ op://... }}) or unenclosed (op://vault/item/field) references.
-  if grep -Eq '\{\{[[:space:]]*op://|op://[^/[:space:]]+/[^/[:space:]]+/[^[:space:]]+' "${inject_template}"; then
-    require_op "${inject_template}"
-    [[ "${check_only}" == true ]] && exit 0
-    exec "${op_bin}" inject --in-file="${inject_template}" --out-file="${inject_out}" --file-mode=0600 --force
-  fi
-  # No references: fail closed rather than copy the template as-is.
-  die 3 "${inject_template} has no op:// references; refusing to render it." \
-    "Add {{ op://... }} references, or copy the file yourself if it holds no secrets."
-fi
 
 if [[ "${check_only}" == false && $# -eq 0 ]]; then
   die 3 "no command given (see --help)"

@@ -149,31 +149,15 @@ TS_AUTHKEY=tskey-auth-xxxxx      # Tailscale auth key
 SPEEDTEST_APP_KEY=base64:xxxxx   # Speedtest Tracker app key
 ```
 
-**Config file templates (`op inject`).** A config file an app reads directly (not through
-environment variables) is kept as a template under `op/` with `{{ op://... }}` references.
-`scripts/with-secrets.sh --inject` renders it with `op inject` to a path outside the repo
-(or a git-ignored one), mode `0600`. A template with no `op://` references is refused (exit 3):
-
-```bash
-# Autoscan: fields AUTOSCAN_PLEX_TOKEN and AUTOSCAN_WEBHOOK_PASSWORD in nas-apps-local
-scripts/with-secrets.sh --inject op/autoscan.yml.tpl --out "${DOCKER_DIR}/autoscan/config.yml"
-npm run render:autoscan -- "${DOCKER_DIR}/autoscan/config.yml"   # same thing
-```
-
-`op inject` also fills references inside YAML comments, so every field the template names must
-exist, even for a commented-out block. Re-render after changing a value.
-
 **Secrets inventory** (all in vault `NasApps`, item `nas-apps-<env>`):
 
 | Field | Used by |
 | --- | --- |
 | `TS_AUTHKEY` | Tailscale sidecars (`docker-compose.yml`, via `op/<env>.env`) |
 | `SPEEDTEST_APP_KEY` | Speedtest Tracker `APP_KEY` (`docker-compose.yml`, via `op/<env>.env`) |
-| `AUTOSCAN_PLEX_TOKEN` | Autoscan Plex target (`op/autoscan.yml.tpl`) |
-| `AUTOSCAN_WEBHOOK_PASSWORD` | Autoscan webhook auth, commented out by default (`op/autoscan.yml.tpl`) |
 
 **Rotating a secret:** change the field value in 1Password, then restart the stack
-(`npm run rebuild`) or re-render the config template. No repo change is needed.
+(`npm run rebuild`). No repo change is needed.
 
 ### 3. Tailscale Serve Configurations
 
@@ -221,7 +205,6 @@ npm run logs:follow         # Follow logs in real-time
 
 # Checks
 npm run lint:secrets        # Secrets policy check (scripts/secrets-policy-check.sh)
-npm run render:autoscan -- PATH  # Render op/autoscan.yml.tpl to PATH with op inject
 npm test                    # Loader and policy-check tests
 ```
 
@@ -601,8 +584,7 @@ nas-apps/
 ├── package.json                 # NPM script shortcuts
 ├── .github/workflows/ci.yml     # CI: secrets policy check, tests, shellcheck
 ├── op/
-│   ├── local.env                # 1Password references (op://NasApps/nas-apps-local/NAME)
-│   └── autoscan.yml.tpl         # Autoscan config template for op inject
+│   └── local.env                # 1Password references (op://NasApps/nas-apps-local/NAME)
 ├── .gitignore                   # Git ignore rules
 ├── AGENTS.md / CLAUDE.md        # AI agent instructions
 ├── LICENSE                      # MIT
