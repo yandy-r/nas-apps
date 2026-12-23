@@ -78,6 +78,7 @@ name: Secrets policy
 steps:
   - if: steps.secrets.outputs.ok
     run: scripts/with-secrets.sh x; scripts/secrets.sh
+  - run: cp secrets.example.yml config.yml
 YML
 git -C "${r}" add -A
 expect "allowed workflow secrets pass" 0 "secrets policy: ok" "${r}"
@@ -95,7 +96,8 @@ expect "secret after a format brace fails" 1 "secrets.TS_AUTHKEY" "${r}"
 
 git -C "${r}" mv .github/workflows/ci.yml .github/action.yml
 for use in '${{ toJSON(secrets) }}' "\${{ secrets['OTHER'] }}" 'secrets: inherit' \
-  '${{ secrets }}' '${{ secrets || false }}' \
+  '${{ secrets }}' '${{ secrets || false }}' "\${{ secrets != '' }}" \
+  'run: cp secrets.example.yml ${{ secrets.OTHER }}' '${{ secrets.OTHER.yml }}' \
   '${{ secrets.GITHUB_TOKEN }} ${{ secrets.OTHER }}'; do
   printf '%s\n' "$use" >"${r}/.github/action.yml"
   expect "disallowed use in action: $use" 1 "disallowed workflow secret: .github/action.yml:1" "${r}"
@@ -128,14 +130,16 @@ printf 'services:\n  a:\n    environment:\n      - TS_AUTHKEY=demo-literal-authk
 git -C "${r}" add -A
 expect "literal compose env secret fails" 1 "docker-compose.yml:4 authkey" "${r}"
 
-printf '%s\n' 'TS_AUTHKEY: ${TS_AUTHKEY:-demo-fallback}' >"${r}/docker-compose.yml"
-rc=0
-out="$(bash "${check}" "${r}" 2>&1)" || rc=$?
-if [[ ${rc} -eq 1 && "${out}" == *"literal secret value in config: docker-compose.yml:1 authkey"* && "${out}" != *demo-fallback* ]]; then
-  ok "literal fallback fails without printing it"
-else
-  not_ok "literal fallback fails without printing it" "rc=${rc}"
-fi
+for value in '${TS_AUTHKEY:-demo-fallback}' '${TS_AUTHKEY-demo-fallback}' '${FIRST:-}${SECOND:-demo-fallback}'; do
+  printf 'TS_AUTHKEY: %s\n' "$value" >"${r}/docker-compose.yml"
+  rc=0
+  out="$(bash "${check}" "${r}" 2>&1)" || rc=$?
+  if [[ ${rc} -eq 1 && "${out}" == *"literal secret value in config: docker-compose.yml:1 authkey"* && "${out}" != *demo-fallback* ]]; then
+    ok "literal fallback fails without printing it"
+  else
+    not_ok "literal fallback fails without printing it" "rc=${rc}"
+  fi
+done
 
 r="$(fixture)"
 cat >"${r}/ok.yml" <<'YML'
@@ -146,6 +150,8 @@ APP_KEY: ${SPEEDTEST_APP_KEY}
 auth_key: ${PRIMARY:-${BACKUP}}
 app_secret: ${PRIMARY:-$BACKUP}
 optional_token: ${OPTIONAL:-}
+other_token: ${OPTIONAL:-}${SUFFIX}
+other_key_password: ${OPTIONAL-${BACKUP}}${SUFFIX}
 secret: <your secret here>
 password:
 jobs:

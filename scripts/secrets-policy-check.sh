@@ -82,16 +82,30 @@ done < <(git ls-files -- 'op/*.env'; git ls-files --others --exclude-standard --
 # paths like scripts/secrets.sh and properties like steps.secrets.outputs.
 secret_use() { # "file:line:match" -> allow only the two named secrets
   [[ ${1,,} =~ :[0-9]+:.?secrets\.(github_token|op_service_account_token)$ ]] && return 0
+  # The first pattern matches a shell argument like "cp secrets.example.yml".
+  [[ ${1,,} =~ :[0-9]+:[[:alnum:]_-]+[[:blank:]]+secrets\. ]] && return 0
   fail "disallowed workflow secret: $1"
 }
-tracked_grep -n -o -i -E '(^|[^/.A-Za-z0-9_-])secrets(\.[A-Za-z0-9_-]+|[[:space:]]*(\[|[.:)},]|&&|\|\|))' -- .github
+tracked_grep -n -o -i -E \
+  -e '[[:alnum:]_-]+[[:blank:]]+secrets\.[[:alnum:]_-]+\.[[:alnum:]_-]+' \
+  -e '(^|[^/.A-Za-z0-9_-])secrets(\.[A-Za-z0-9_-]+|[[:space:]]*(\[|[.:)},<>]|[!=]=|&&|\|\|))' -- .github
 each_line "$hits" secret_use
 
 # --- 4. literal secrets in config files -------------------------------------
 
+has_literal_default() { # Inspect each Compose default up to its own closing brace.
+  local rest=$1 name='[a-z_][a-z0-9_]*'
+  while [[ $rest =~ \$\{${name}:?- ]]; do
+    rest=${rest#*"${BASH_REMATCH[0]}"}
+    # Allow an empty default or variable references, including nested braces.
+    [[ $rest =~ ^(\$(\{${name}\}|${name}))*\} ]] || return 0
+  done
+  return 1
+}
+
 secret_key='(token|password|passwd|secret|api[_-]?key|app[_-]?key|auth[_-]?key)[A-Za-z0-9_]*'
 literal_secret() { # "file:line:text" -> fails when the secret key holds a literal value
-  local hit=$1 loc text key value var_name='[a-z_][a-z0-9_]*'
+  local hit=$1 loc text key value
   loc=$(cut -d: -f1-2 <<<"$hit")
   text=${hit#"$loc":}
   [[ ${text,,} =~ (^|[^a-z0-9])${secret_key}[\"\']?[[:space:]]*[:=][[:space:]]*(.*)$ ]] || return 0
@@ -103,11 +117,7 @@ literal_secret() { # "file:line:text" -> fails when the secret key holds a liter
   value=${value%[\"\']}
   case $value in
   '' | '{{ op://'*'}}' | '{{op://'*'}}' | op://* | '<'*'>' | '|' | '>') return 0 ;;
-  \$\{*\})
-    # A nonempty Compose default must itself be a variable reference.
-    [[ $value =~ ^\$\{${var_name}:-(.+)\}$ ]] || return 0
-    [[ ${BASH_REMATCH[1]} =~ ^\$(\{${var_name}\}|${var_name})$ ]] && return 0
-    ;;
+  \$\{*\}) has_literal_default "$value" || return 0 ;;
   esac
   # Print only the location and key: the value is the secret.
   fail "literal secret value in config: $loc $key"
