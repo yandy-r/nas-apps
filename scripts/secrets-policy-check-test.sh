@@ -79,6 +79,9 @@ steps:
   - if: steps.secrets.outputs.ok
     run: scripts/with-secrets.sh x; scripts/secrets.sh
   - run: cp secrets.example.yml config.yml
+  - run: |
+      read -r secrets < input.json
+      test -n "${secrets}"
 YML
 git -C "${r}" add -A
 expect "allowed workflow secrets pass" 0 "secrets policy: ok" "${r}"
@@ -102,6 +105,9 @@ for use in '${{ toJSON(secrets) }}' "\${{ secrets['OTHER'] }}" 'secrets: inherit
   printf '%s\n' "$use" >"${r}/.github/action.yml"
   expect "disallowed use in action: $use" 1 "disallowed workflow secret: .github/action.yml:1" "${r}"
 done
+
+printf '%s\n' 'run: test "${secrets}" = "${{ secrets.OTHER }}"' >"${r}/.github/action.yml"
+expect "only the GitHub reference fails alongside a shell variable" 1 "secrets policy: 1 problem(s)" "${r}"
 
 r="$(fixture)"
 printf 'targets:\n  plex:\n    - url: http://plex:32400\n      token: demo-literal-plex-token\n' >"${r}/autoscan.yml"
@@ -130,7 +136,8 @@ printf 'services:\n  a:\n    environment:\n      - TS_AUTHKEY=demo-literal-authk
 git -C "${r}" add -A
 expect "literal compose env secret fails" 1 "docker-compose.yml:4 authkey" "${r}"
 
-for value in '${TS_AUTHKEY:-demo-fallback}' '${TS_AUTHKEY-demo-fallback}' '${FIRST:-}${SECOND:-demo-fallback}'; do
+for value in '${TS_AUTHKEY:-demo-fallback}' '${TS_AUTHKEY-demo-fallback}' \
+  '${FIRST:-}${SECOND:-demo-fallback}' '${PRIMARY:-${BACKUP:-demo-fallback}}'; do
   printf 'TS_AUTHKEY: %s\n' "$value" >"${r}/docker-compose.yml"
   rc=0
   out="$(bash "${check}" "${r}" 2>&1)" || rc=$?
@@ -152,6 +159,7 @@ app_secret: ${PRIMARY:-$BACKUP}
 optional_token: ${OPTIONAL:-}
 other_token: ${OPTIONAL:-}${SUFFIX}
 other_key_password: ${OPTIONAL-${BACKUP}}${SUFFIX}
+nested_token: ${PRIMARY:-${BACKUP:-$FINAL}}
 secret: <your secret here>
 password:
 jobs:

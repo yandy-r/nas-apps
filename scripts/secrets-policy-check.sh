@@ -88,19 +88,19 @@ secret_use() { # "file:line:match" -> allow only the two named secrets
 }
 tracked_grep -n -o -i -E \
   -e '[[:alnum:]_-]+[[:blank:]]+secrets\.[[:alnum:]_-]+\.[[:alnum:]_-]+' \
-  -e '(^|[^/.A-Za-z0-9_-])secrets(\.[A-Za-z0-9_-]+|[[:space:]]*(\[|[.:)},<>]|[!=]=|&&|\|\|))' -- .github
+  -e '(^|[^/.A-Za-z0-9_-])secrets(\.[A-Za-z0-9_-]+|[[:space:]]*(\[|[.:),]|\}\}|[!=<>]=|&&|\|\|))' -- .github
 each_line "$hits" secret_use
 
 # --- 4. literal secrets in config files -------------------------------------
 
-has_literal_default() { # Inspect each Compose default up to its own closing brace.
+has_literal_default() { # Reduce safe Compose defaults from the inside out.
   local rest=$1 name='[a-z_][a-z0-9_]*'
-  while [[ $rest =~ \$\{${name}:?- ]]; do
-    rest=${rest#*"${BASH_REMATCH[0]}"}
-    # Allow an empty default or variable references, including nested braces.
-    [[ $rest =~ ^(\$(\{${name}\}|${name}))*\} ]] || return 0
+  # Replace each empty or variable-only default with a plain reference.
+  # Keep its braces so adjacent literal text cannot become part of the name.
+  while [[ $rest =~ \$\{${name}:?-(\$(\{${name}\}|${name}))*\} ]]; do
+    rest=${rest//"${BASH_REMATCH[0]}"/\$\{_\}}
   done
-  return 1
+  [[ $rest =~ \$\{${name}:?- ]]
 }
 
 secret_key='(token|password|passwd|secret|api[_-]?key|app[_-]?key|auth[_-]?key)[A-Za-z0-9_]*'
