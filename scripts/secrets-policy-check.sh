@@ -88,7 +88,7 @@ secret_use() { # "file:line:match" -> allow only the two named secrets
 }
 tracked_grep -n -o -i -E \
   -e '[[:alnum:]_-]+[[:blank:]]+secrets\.[[:alnum:]_-]+' \
-  -e '(^|[^/.A-Za-z0-9_-])secrets[[:space:]]*(\.[[:alnum:]_-]+|\[|[:),]|\}\}|[!=<>]=|&&|\|\|)' -- .github
+  -e '(^|[^/.A-Za-z0-9_-])secrets[[:space:]]*(\.([[:alnum:]_-]+|\*)|\[|[:),]|\}\}|[!=<>]=|&&|\|\|)' -- .github
 each_line "$hits" secret_use
 
 # --- 4. literal secrets in config files -------------------------------------

@@ -101,6 +101,7 @@ expect "secret after a format brace fails" 1 "secrets.TS_AUTHKEY" "${r}"
 
 git -C "${r}" mv .github/workflows/ci.yml .github/action.yml
 for use in '${{ toJSON(secrets) }}' "\${{ secrets['OTHER'] }}" 'secrets: inherit' \
+  '${{ toJSON(secrets.*) }}' \
   '${{ secrets }}' '${{ secrets || false }}' "\${{ secrets != '' }}" \
   'run: cp secrets.example.yml ${{ secrets.OTHER }}' '${{ secrets.OTHER.yml }}' \
   'if: secrets.OTHER' 'if: success() && secrets.OTHER' \
