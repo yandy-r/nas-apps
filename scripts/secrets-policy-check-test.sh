@@ -73,6 +73,12 @@ expect "missing op/local.env fails" 1 "op/local.env is missing" "${r}"
 r="$(fixture)"
 mkdir -p "${r}/.github/workflows"
 printf 'jobs:\n  a:\n    steps:\n      - run: echo\n        env:\n          T: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}\n          G: ${{ secrets.GITHUB_TOKEN }}\n' >"${r}/.github/workflows/ci.yml"
+cat >"${r}/.github/action.yml" <<'YML'
+name: Secrets policy
+steps:
+  - if: steps.secrets.outputs.ok
+    run: scripts/with-secrets.sh x; scripts/secrets.sh
+YML
 git -C "${r}" add -A
 expect "allowed workflow secrets pass" 0 "secrets policy: ok" "${r}"
 
@@ -81,6 +87,19 @@ mkdir -p "${r}/.github/workflows"
 printf 'jobs:\n  a:\n    steps:\n      - run: echo\n        env:\n          T: ${{ secrets.TS_AUTHKEY }}\n' >"${r}/.github/workflows/ci.yml"
 git -C "${r}" add -A
 expect "other workflow secret fails" 1 "secrets.TS_AUTHKEY" "${r}"
+
+cat >"${r}/.github/workflows/ci.yml" <<'YML'
+value: ${{ format('{0}', secrets.TS_AUTHKEY) }}
+YML
+expect "secret after a format brace fails" 1 "secrets.TS_AUTHKEY" "${r}"
+
+git -C "${r}" mv .github/workflows/ci.yml .github/action.yml
+for use in '${{ toJSON(secrets) }}' "\${{ secrets['OTHER'] }}" 'secrets: inherit' \
+  '${{ secrets }}' '${{ secrets || false }}' \
+  '${{ secrets.GITHUB_TOKEN }} ${{ secrets.OTHER }}'; do
+  printf '%s\n' "$use" >"${r}/.github/action.yml"
+  expect "disallowed use in action: $use" 1 "disallowed workflow secret: .github/action.yml:1" "${r}"
+done
 
 r="$(fixture)"
 printf 'targets:\n  plex:\n    - url: http://plex:32400\n      token: demo-literal-plex-token\n' >"${r}/autoscan.yml"
@@ -109,12 +128,24 @@ printf 'services:\n  a:\n    environment:\n      - TS_AUTHKEY=demo-literal-authk
 git -C "${r}" add -A
 expect "literal compose env secret fails" 1 "docker-compose.yml:4 authkey" "${r}"
 
+printf '%s\n' 'TS_AUTHKEY: ${TS_AUTHKEY:-demo-fallback}' >"${r}/docker-compose.yml"
+rc=0
+out="$(bash "${check}" "${r}" 2>&1)" || rc=$?
+if [[ ${rc} -eq 1 && "${out}" == *"literal secret value in config: docker-compose.yml:1 authkey"* && "${out}" != *demo-fallback* ]]; then
+  ok "literal fallback fails without printing it"
+else
+  not_ok "literal fallback fails without printing it" "rc=${rc}"
+fi
+
 r="$(fixture)"
 cat >"${r}/ok.yml" <<'YML'
 token: {{ op://NasApps/nas-apps-local/AUTOSCAN_PLEX_TOKEN }}
 # password: {{ op://NasApps/nas-apps-local/AUTOSCAN_WEBHOOK_PASSWORD }}
 api_key: "${API_KEY}"
 APP_KEY: ${SPEEDTEST_APP_KEY}
+auth_key: ${PRIMARY:-${BACKUP}}
+app_secret: ${PRIMARY:-$BACKUP}
+optional_token: ${OPTIONAL:-}
 secret: <your secret here>
 password:
 jobs:
