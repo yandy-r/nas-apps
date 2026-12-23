@@ -49,14 +49,8 @@ When adding a service, copy an existing pair in `docker-compose.yml`: json-file 
   `op://` refs and `op` signed in it runs `op run --env-file=FILE -- command`. An env file with
   no refs exits 3 (use `ENV_TOOL=none`), `op` missing exits 2, signed out exits 1, missing env
   file exits 4. `--check` only runs the checks.
-- Config templates: files an app reads directly live in `op/*.tpl` with
-  `{{ op://NasApps/nas-apps-local/NAME }}` refs (e.g. `op/autoscan.yml.tpl`). Render with
-  `scripts/with-secrets.sh --inject TEMPLATE --out FILE` (mode 0600; refuses non-ignored paths in
-  the repo and templates with no `op://` refs, exit 3) or `npm run render:autoscan -- FILE`. `op inject` resolves refs in comments too, so
-  every named field must exist.
-- Secrets in use: `TS_AUTHKEY`, `SPEEDTEST_APP_KEY` (compose), `AUTOSCAN_PLEX_TOKEN`,
-  `AUTOSCAN_WEBHOOK_PASSWORD` (autoscan template). New variables: add a field to the 1Password
-  item and an `op://` line to `op/local.env`, never a value.
+- Secrets in use: `TS_AUTHKEY`, `SPEEDTEST_APP_KEY` (compose). New variables: add a field to the
+  1Password item and an `op://` line to `op/local.env`, never a value.
 - Policy: `scripts/secrets-policy-check.sh` (`npm run lint:secrets`) runs in CI with `npm test`
   and shellcheck. It fails on tracked `.env`/`.env.*` files (except `*.example`), `op/*.env` lines not shaped
   `NAME=op://NasApps/nas-apps-<env>/NAME`, workflows reading secrets other than `GITHUB_TOKEN` /
