@@ -79,6 +79,8 @@ steps:
   - if: steps.secrets.outputs.ok
     run: scripts/with-secrets.sh x; scripts/secrets.sh
   - run: cp secrets.example.yml config.yml
+  # Do not commit secrets.
+  - run: cat secrets.env
   - run: |
       read -r secrets < input.json
       test -n "${secrets}"
@@ -101,6 +103,7 @@ git -C "${r}" mv .github/workflows/ci.yml .github/action.yml
 for use in '${{ toJSON(secrets) }}' "\${{ secrets['OTHER'] }}" 'secrets: inherit' \
   '${{ secrets }}' '${{ secrets || false }}' "\${{ secrets != '' }}" \
   'run: cp secrets.example.yml ${{ secrets.OTHER }}' '${{ secrets.OTHER.yml }}' \
+  'if: secrets.OTHER' 'if: success() && secrets.OTHER' \
   '${{ secrets.GITHUB_TOKEN }} ${{ secrets.OTHER }}'; do
   printf '%s\n' "$use" >"${r}/.github/action.yml"
   expect "disallowed use in action: $use" 1 "disallowed workflow secret: .github/action.yml:1" "${r}"

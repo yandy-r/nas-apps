@@ -82,13 +82,13 @@ done < <(git ls-files -- 'op/*.env'; git ls-files --others --exclude-standard --
 # paths like scripts/secrets.sh and properties like steps.secrets.outputs.
 secret_use() { # "file:line:match" -> allow only the two named secrets
   [[ ${1,,} =~ :[0-9]+:.?secrets\.(github_token|op_service_account_token)$ ]] && return 0
-  # The first pattern matches a shell argument like "cp secrets.example.yml".
+  # A word before the dotted name indicates an argument like "cat secrets.env".
   [[ ${1,,} =~ :[0-9]+:[[:alnum:]_-]+[[:blank:]]+secrets\. ]] && return 0
   fail "disallowed workflow secret: $1"
 }
 tracked_grep -n -o -i -E \
-  -e '[[:alnum:]_-]+[[:blank:]]+secrets\.[[:alnum:]_-]+\.[[:alnum:]_-]+' \
-  -e '(^|[^/.A-Za-z0-9_-])secrets(\.[A-Za-z0-9_-]+|[[:space:]]*(\[|[.:),]|\}\}|[!=<>]=|&&|\|\|))' -- .github
+  -e '[[:alnum:]_-]+[[:blank:]]+secrets\.[[:alnum:]_-]+' \
+  -e '(^|[^/.A-Za-z0-9_-])secrets[[:space:]]*(\.[[:alnum:]_-]+|\[|[:),]|\}\}|[!=<>]=|&&|\|\|)' -- .github
 each_line "$hits" secret_use
 
 # --- 4. literal secrets in config files -------------------------------------
