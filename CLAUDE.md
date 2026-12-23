@@ -23,7 +23,7 @@ When adding a service, copy an existing pair in `docker-compose.yml`: json-file 
 ## Scripts
 
 - `manage.sh`: commands `pull`, `deploy`, `stop`, `rebuild`, `delete`, `prune`, `status`
-  (no `start`; use `deploy`). Optional first argument `local|dev|staging|prod`.
+  (no `start`; use `deploy`).
   Default compose and env files resolve from the project root.
 - `scripts/utils.sh`: logging (`log_info`, `log_warn`, `log_error`, `log_success`,
   `log_debug`, `print_section`), errors (`setup_error_handling` for exit 130 on Ctrl-C, `die`),
@@ -42,9 +42,7 @@ When adding a service, copy an existing pair in `docker-compose.yml`: json-file 
 
 - Env template: `op/local.env` (tracked, default env file) lists every variable as
   `NAME=op://NasApps/nas-apps-local/NAME`. Values are never committed.
-- Other environments: `op/dev.env`, `op/staging.env`, `op/prod.env` (items `nas-apps-dev`,
-  `nas-apps-staging`, `nas-apps-prod`). There is no plain `.env.<env>` fallback.
-- Env file resolution: `--env-file PATH` > environment argument > default `op/local.env`.
+- Use `--env-file PATH` to override `op/local.env` for one command.
 - Loader: `scripts/with-secrets.sh [--env-file FILE] [--check] [--] command [args...]`. With
   `op://` refs and `op` signed in it runs `op run --env-file=FILE -- command`. An env file with
   no refs exits 3 (use `ENV_TOOL=none`), `op` missing exits 2, signed out exits 1, missing env

@@ -20,7 +20,6 @@ source "${CONFIG_FILE}"
 
 CUSTOM_COMPOSE_FILE=""
 COMPOSE_FILE_PATH=""
-ENVIRONMENT=""
 CUSTOM_ENV_FILE=""
 ENV_FILE_PATH=""
 COMMAND=""
@@ -40,12 +39,7 @@ SHOW_STATS=false
 
 show_usage() {
   cat <<EOF
-Usage: ${SCRIPT_NAME} [ENVIRONMENT] <command> [OPTIONS]
-
-ENVIRONMENT (optional; picks the env file):
-    local | dev | staging | prod
-                        op/<env>.env (op:// references only).
-                        Default: op/local.env
+Usage: ${SCRIPT_NAME} <command> [OPTIONS]
 
 COMMANDS:
     pull                Pull images
@@ -63,8 +57,7 @@ COMMANDS:
 OPTIONS:
     --service NAME, --services N1,N2
                         Target these services (default: all)
-    --env-file PATH     Env file (relative paths resolve from the current dir;
-                        cannot be combined with ENVIRONMENT)
+    --env-file PATH     Use a different env file (default: project-root op/local.env)
     --compose PATH      Compose file (default: docker-compose.yml in the
                         project root; relative paths resolve from the current dir)
     -v, --verbose       Debug output
@@ -86,7 +79,7 @@ SETTINGS (scripts/config.sh, override with env vars):
 
 EXAMPLES:
     ${SCRIPT_NAME} deploy
-    ${SCRIPT_NAME} prod deploy --service uptime-kuma
+    ${SCRIPT_NAME} deploy --service uptime-kuma
     ${SCRIPT_NAME} rebuild --services uptime-kuma,speedtest-tracker --yes
     ${SCRIPT_NAME} stop --force --timeout 30
     ${SCRIPT_NAME} status --health --stats
@@ -117,10 +110,6 @@ parse_service_selection() {
 }
 
 parse_arguments() {
-  if [[ $# -gt 0 ]] && [[ "$1" =~ ^(local|dev|staging|prod)$ ]]; then
-    ENVIRONMENT="$1"
-    shift
-  fi
   if [[ $# -gt 0 ]] && [[ "$1" != -* ]]; then
     COMMAND="$1"
     shift
@@ -175,10 +164,6 @@ parse_arguments() {
     esac
     shift
   done
-
-  if [[ -n "${ENVIRONMENT}" ]] && [[ -n "${CUSTOM_ENV_FILE}" ]]; then
-    die "Cannot use both environment argument and --env-file option together" "${EXIT_INVALID_ARGUMENT}"
-  fi
 }
 
 # Absolute form of a path given on the command line (relative to the current dir).
@@ -198,12 +183,9 @@ resolve_compose_file() {
   fi
 }
 
-# Priority: --env-file > environment argument > op/local.env
 resolve_env_file() {
   if [[ -n "${CUSTOM_ENV_FILE}" ]]; then
     ENV_FILE_PATH="$(abs_path "${CUSTOM_ENV_FILE}")"
-  elif [[ -n "${ENVIRONMENT}" ]]; then
-    ENV_FILE_PATH="${PROJECT_ROOT}/op/${ENVIRONMENT}.env"
   else
     ENV_FILE_PATH="${PROJECT_ROOT}/op/local.env"
   fi
@@ -629,7 +611,6 @@ main() {
   log_info "Environment tool: ${ENV_TOOL}"
   log_info "Compose file: ${COMPOSE_FILE_PATH}"
   log_info "Environment file: ${ENV_FILE_PATH}"
-  [[ -n "${ENVIRONMENT}" ]] && log_info "Environment: ${ENVIRONMENT}"
   [[ "${SERVICE_MODE}" != "all" ]] && log_info "Target services: ${SELECTED_SERVICES[*]}"
 
   validate_prerequisites

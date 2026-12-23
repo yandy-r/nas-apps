@@ -10,7 +10,6 @@ This project provides a unified management system for deploying and maintaining 
 
 - **Unified Management Interface**: Single `manage.sh` script for all Docker operations
 - **Tailscale Integration**: Secure zero-trust networking for all services
-- **Multi-Environment Support**: Separate configurations for local, dev, staging, and production
 - **Professional Bash Utilities**: Comprehensive error handling, logging, and validation
 - **1Password Secrets**: Secrets injected at runtime with the 1Password CLI (`op run`); no secret values in the repo
 - **Service Isolation**: Two-container pattern with dedicated Tailscale sidecars
@@ -126,9 +125,7 @@ Local setup:
 5. Use `npm run ...` and `./manage.sh ...` as usual. Compose commands run through
    `scripts/with-secrets.sh`, which calls `op run --env-file=op/local.env -- ...`.
 
-Other environments use `op/dev.env`, `op/staging.env`, and `op/prod.env`, backed by items
-`nas-apps-dev`, `nas-apps-staging`, and `nas-apps-prod` (copy `op/local.env` and change the
-item name). Env files must hold `op://` references: plain `KEY=VALUE` env files are not
+Env files must hold `op://` references: plain `KEY=VALUE` env files are not
 supported. To run without 1Password, use `ENV_TOOL=none` (see below).
 
 **Required Environment Variables** (fields in the `nas-apps-local` item; placeholders shown):
@@ -149,12 +146,12 @@ TS_AUTHKEY=tskey-auth-xxxxx      # Tailscale auth key
 SPEEDTEST_APP_KEY=base64:xxxxx   # Speedtest Tracker app key
 ```
 
-**Secrets inventory** (all in vault `NasApps`, item `nas-apps-<env>`):
+**Secrets inventory** (all in vault `NasApps`, item `nas-apps-local`):
 
 | Field | Used by |
 | --- | --- |
-| `TS_AUTHKEY` | Tailscale sidecars (`docker-compose.yml`, via `op/<env>.env`) |
-| `SPEEDTEST_APP_KEY` | Speedtest Tracker `APP_KEY` (`docker-compose.yml`, via `op/<env>.env`) |
+| `TS_AUTHKEY` | Tailscale sidecars (`docker-compose.yml`, via `op/local.env`) |
+| `SPEEDTEST_APP_KEY` | Speedtest Tracker `APP_KEY` (`docker-compose.yml`, via `op/local.env`) |
 
 **Rotating a secret:** change the field value in 1Password, then restart the stack
 (`npm run rebuild`). No repo change is needed.
@@ -220,11 +217,6 @@ npm test                    # Loader and policy-check tests
 ./manage.sh deploy --service uptime-kuma
 ./manage.sh stop --services "uptime-kuma,speedtest-tracker"
 
-# Environment-specific deployments
-./manage.sh dev deploy      # Use op/dev.env
-./manage.sh staging deploy  # Use op/staging.env
-./manage.sh prod deploy     # Use op/prod.env
-
 # With options
 ./manage.sh deploy --verbose --skip-pull
 ./manage.sh stop --force --timeout 30
@@ -268,8 +260,7 @@ Configuration is loaded in this order (highest priority first):
 
 1. Command-line flags (`--env-file`, `--compose`)
 2. Environment variables (`export VAR=value`)
-3. Environment argument (`local`, `dev`, `staging`, `prod`)
-4. Default values in `scripts/config.sh`
+3. Default values in `scripts/config.sh`
 
 ### Key Configuration Variables
 
@@ -312,11 +303,11 @@ export LOG_LEVEL=DEBUG
 ./manage.sh deploy --skip-pull
 ```
 
-#### Production (Preview First)
+#### Preview Before Deploying
 
 ```bash
-./manage.sh prod deploy --dry-run --verbose   # show the compose commands
-./manage.sh prod deploy
+./manage.sh deploy --dry-run --verbose   # show the compose commands
+./manage.sh deploy
 ```
 
 #### Aggressive Cleanup
@@ -328,31 +319,14 @@ export PRUNE_ALL_IMAGES=true
 ./manage.sh prune
 ```
 
-## Environment Management
+## Env File Selection
 
-### Multiple Environments
-
-The project supports multiple environment configurations:
-
-```bash
-op/local.env    # Default/local (tracked; op:// references only)
-op/dev.env      # Development (item nas-apps-dev)
-op/staging.env  # Staging (item nas-apps-staging)
-op/prod.env     # Production (item nas-apps-prod)
-```
-
-Env file resolution in `manage.sh`: `--env-file PATH` > environment argument
-(`./manage.sh dev deploy` uses `op/dev.env`) > default `op/local.env`.
-
-### Switching Environments
+By default, `manage.sh` uses `op/local.env` from the project root. To use another
+1Password reference file for one command, pass `--env-file`. Relative paths start
+in your current directory.
 
 ```bash
-# Use specific environment file
-./manage.sh deploy --env-file op/prod.env
-
-# Or use environment argument
-./manage.sh prod deploy
-./manage.sh staging rebuild
+./manage.sh deploy --env-file ./custom.env
 ```
 
 ### Secret Management Tools
