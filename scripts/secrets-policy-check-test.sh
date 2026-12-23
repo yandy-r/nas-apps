@@ -73,6 +73,18 @@ expect "missing op/local.env fails" 1 "op/local.env is missing" "${r}"
 r="$(fixture)"
 mkdir -p "${r}/.github/workflows"
 printf 'jobs:\n  a:\n    steps:\n      - run: echo\n        env:\n          T: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}\n          G: ${{ secrets.GITHUB_TOKEN }}\n' >"${r}/.github/workflows/ci.yml"
+cat >"${r}/.github/action.yml" <<'YML'
+name: Secrets policy
+steps:
+  - if: steps.secrets.outputs.ok
+    run: scripts/with-secrets.sh x; scripts/secrets.sh
+  - run: cp secrets.example.yml config.yml
+  # Do not commit secrets.
+  - run: cat secrets.env
+  - run: |
+      read -r secrets < input.json
+      test -n "${secrets}"
+YML
 git -C "${r}" add -A
 expect "allowed workflow secrets pass" 0 "secrets policy: ok" "${r}"
 
@@ -81,6 +93,25 @@ mkdir -p "${r}/.github/workflows"
 printf 'jobs:\n  a:\n    steps:\n      - run: echo\n        env:\n          T: ${{ secrets.TS_AUTHKEY }}\n' >"${r}/.github/workflows/ci.yml"
 git -C "${r}" add -A
 expect "other workflow secret fails" 1 "secrets.TS_AUTHKEY" "${r}"
+
+cat >"${r}/.github/workflows/ci.yml" <<'YML'
+value: ${{ format('{0}', secrets.TS_AUTHKEY) }}
+YML
+expect "secret after a format brace fails" 1 "secrets.TS_AUTHKEY" "${r}"
+
+git -C "${r}" mv .github/workflows/ci.yml .github/action.yml
+for use in '${{ toJSON(secrets) }}' "\${{ secrets['OTHER'] }}" 'secrets: inherit' \
+  '${{ toJSON(secrets.*) }}' \
+  '${{ secrets }}' '${{ secrets || false }}' "\${{ secrets != '' }}" \
+  'run: cp secrets.example.yml ${{ secrets.OTHER }}' '${{ secrets.OTHER.yml }}' \
+  'if: secrets.OTHER' 'if: success() && secrets.OTHER' \
+  '${{ secrets.GITHUB_TOKEN }} ${{ secrets.OTHER }}'; do
+  printf '%s\n' "$use" >"${r}/.github/action.yml"
+  expect "disallowed use in action: $use" 1 "disallowed workflow secret: .github/action.yml:1" "${r}"
+done
+
+printf '%s\n' 'run: test "${secrets}" = "${{ secrets.OTHER }}"' >"${r}/.github/action.yml"
+expect "only the GitHub reference fails alongside a shell variable" 1 "secrets policy: 1 problem(s)" "${r}"
 
 r="$(fixture)"
 printf 'targets:\n  plex:\n    - url: http://plex:32400\n      token: demo-literal-plex-token\n' >"${r}/autoscan.yml"
@@ -109,12 +140,33 @@ printf 'services:\n  a:\n    environment:\n      - TS_AUTHKEY=demo-literal-authk
 git -C "${r}" add -A
 expect "literal compose env secret fails" 1 "docker-compose.yml:4 authkey" "${r}"
 
+for value in '${TS_AUTHKEY:-demo-fallback}' '${TS_AUTHKEY-demo-fallback}' \
+  '${FIRST:-}${SECOND:-demo-fallback}' '${PRIMARY:-${BACKUP:-demo-fallback}}' \
+  '${PRIMARY:-${BACKUP:?set BACKUP}demo-fallback}'; do
+  printf 'TS_AUTHKEY: %s\n' "$value" >"${r}/docker-compose.yml"
+  rc=0
+  out="$(bash "${check}" "${r}" 2>&1)" || rc=$?
+  if [[ ${rc} -eq 1 && "${out}" == *"literal secret value in config: docker-compose.yml:1 authkey"* && "${out}" != *demo-fallback* ]]; then
+    ok "literal fallback fails without printing it"
+  else
+    not_ok "literal fallback fails without printing it" "rc=${rc}"
+  fi
+done
+
 r="$(fixture)"
 cat >"${r}/ok.yml" <<'YML'
 token: {{ op://NasApps/nas-apps-local/AUTOSCAN_PLEX_TOKEN }}
 # password: {{ op://NasApps/nas-apps-local/AUTOSCAN_WEBHOOK_PASSWORD }}
 api_key: "${API_KEY}"
 APP_KEY: ${SPEEDTEST_APP_KEY}
+auth_key: ${PRIMARY:-${BACKUP}}
+app_secret: ${PRIMARY:-$BACKUP}
+optional_token: ${OPTIONAL:-}
+other_token: ${OPTIONAL:-}${SUFFIX}
+other_key_password: ${OPTIONAL-${BACKUP}}${SUFFIX}
+nested_token: ${PRIMARY:-${BACKUP:-$FINAL}}
+required_token: ${PRIMARY:-${BACKUP:?set BACKUP}}
+required_password: ${PRIMARY:-${BACKUP?set BACKUP}}
 secret: <your secret here>
 password:
 jobs:

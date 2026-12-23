@@ -78,27 +78,32 @@ done < <(git ls-files -- 'op/*.env'; git ls-files --others --exclude-standard --
 
 # --- 3. GitHub secrets -------------------------------------------------------
 
-gh_dirs=(.github/workflows .github/actions)
-secret_use() { # "file:line:${{ expr }}" -> fails on any secret but the two allowed
-  local hit=$1 loc expr use
-  loc=${hit%%:\$\{\{*}
-  expr=${hit#"$loc":}
-  while IFS= read -r use; do
-    [[ -n $use ]] || continue
-    use=${use#"${use%%[sS]*}"}
-    case ${use,,} in
-    secrets.github_token | secrets.op_service_account_token) ;;
-    *) fail "workflow reads a GitHub secret other than OP_SERVICE_ACCOUNT_TOKEN: $loc $use" ;;
-    esac
-  done < <(grep -o -i -E '(^|[^.A-Za-z0-9_-])secrets(\.[A-Za-z0-9_]+|\[[^]]*\])?' <<<"$expr" || true)
+# Match each use independently, even after a brace in a format string. Exclude
+# paths like scripts/secrets.sh and properties like steps.secrets.outputs.
+secret_use() { # "file:line:match" -> allow only the two named secrets
+  [[ ${1,,} =~ :[0-9]+:.?secrets\.(github_token|op_service_account_token)$ ]] && return 0
+  # A word before the dotted name indicates an argument like "cat secrets.env".
+  [[ ${1,,} =~ :[0-9]+:[[:alnum:]_-]+[[:blank:]]+secrets\. ]] && return 0
+  fail "disallowed workflow secret: $1"
 }
-tracked_grep -n -o -E '\$\{\{[^}]*\}\}' -- "${gh_dirs[@]}"
+tracked_grep -n -o -i -E \
+  -e '[[:alnum:]_-]+[[:blank:]]+secrets\.[[:alnum:]_-]+' \
+  -e '(^|[^/.A-Za-z0-9_-])secrets[[:space:]]*(\.([[:alnum:]_-]+|\*)|\[|[:),]|\}\}|[!=<>]=|&&|\|\|)' -- .github
 each_line "$hits" secret_use
-passthrough() { fail "workflow passes GitHub secrets to a called workflow: ${1%%:*}:$(cut -d: -f2 <<<"$1")"; }
-tracked_grep -n -i -E '^[[:space:]]*secrets[[:space:]]*:' -- "${gh_dirs[@]}"
-each_line "$hits" passthrough
 
 # --- 4. literal secrets in config files -------------------------------------
+
+has_literal_default() { # Reduce safe Compose defaults from the inside out.
+  local rest=$1 name='[a-z_][a-z0-9_]*'
+  local reference="[$](\{${name}\}|${name})"
+  # A required variable's message is only used on error. Empty defaults
+  # and substitutions made up entirely of references are also safe.
+  # Use a braced replacement so adjacent literals cannot extend the name.
+  while [[ $rest =~ \$\{${name}:?([?][^{}]*|[-+](${reference})*)\} ]]; do
+    rest=${rest//"${BASH_REMATCH[0]}"/\$\{_\}}
+  done
+  [[ $rest =~ \$\{${name}:?- ]]
+}
 
 secret_key='(token|password|passwd|secret|api[_-]?key|app[_-]?key|auth[_-]?key)[A-Za-z0-9_]*'
 literal_secret() { # "file:line:text" -> fails when the secret key holds a literal value
@@ -112,9 +117,9 @@ literal_secret() { # "file:line:text" -> fails when the secret key holds a liter
   value=${value%"${value##*[![:space:]]}"}
   value=${value#[\"\']}
   value=${value%[\"\']}
-  # shellcheck disable=SC2016  # '${' is a literal ${VAR} reference, not an expansion
   case $value in
-  '' | '{{ op://'*'}}' | '{{op://'*'}}' | op://* | '${'*'}' | '<'*'>' | '|' | '>') return 0 ;;
+  '' | '{{ op://'*'}}' | '{{op://'*'}}' | op://* | '<'*'>' | '|' | '>') return 0 ;;
+  \$\{*\}) has_literal_default "$value" || return 0 ;;
   esac
   # Print only the location and key: the value is the secret.
   fail "literal secret value in config: $loc $key"
