@@ -95,9 +95,11 @@ each_line "$hits" secret_use
 
 has_literal_default() { # Reduce safe Compose defaults from the inside out.
   local rest=$1 name='[a-z_][a-z0-9_]*'
-  # Replace each empty or variable-only default with a plain reference.
-  # Keep its braces so adjacent literal text cannot become part of the name.
-  while [[ $rest =~ \$\{${name}:?-(\$(\{${name}\}|${name}))*\} ]]; do
+  local reference="[$](\{${name}\}|${name})"
+  # A required variable's message is only used on error. Empty defaults
+  # and substitutions made up entirely of references are also safe.
+  # Use a braced replacement so adjacent literals cannot extend the name.
+  while [[ $rest =~ \$\{${name}:?([?][^{}]*|[-+](${reference})*)\} ]]; do
     rest=${rest//"${BASH_REMATCH[0]}"/\$\{_\}}
   done
   [[ $rest =~ \$\{${name}:?- ]]

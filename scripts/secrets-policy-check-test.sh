@@ -137,7 +137,8 @@ git -C "${r}" add -A
 expect "literal compose env secret fails" 1 "docker-compose.yml:4 authkey" "${r}"
 
 for value in '${TS_AUTHKEY:-demo-fallback}' '${TS_AUTHKEY-demo-fallback}' \
-  '${FIRST:-}${SECOND:-demo-fallback}' '${PRIMARY:-${BACKUP:-demo-fallback}}'; do
+  '${FIRST:-}${SECOND:-demo-fallback}' '${PRIMARY:-${BACKUP:-demo-fallback}}' \
+  '${PRIMARY:-${BACKUP:?set BACKUP}demo-fallback}'; do
   printf 'TS_AUTHKEY: %s\n' "$value" >"${r}/docker-compose.yml"
   rc=0
   out="$(bash "${check}" "${r}" 2>&1)" || rc=$?
@@ -160,6 +161,8 @@ optional_token: ${OPTIONAL:-}
 other_token: ${OPTIONAL:-}${SUFFIX}
 other_key_password: ${OPTIONAL-${BACKUP}}${SUFFIX}
 nested_token: ${PRIMARY:-${BACKUP:-$FINAL}}
+required_token: ${PRIMARY:-${BACKUP:?set BACKUP}}
+required_password: ${PRIMARY:-${BACKUP?set BACKUP}}
 secret: <your secret here>
 password:
 jobs:
