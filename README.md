@@ -159,6 +159,17 @@ scripts/with-secrets.sh -- bash -c 'sudo mkdir -p "$DOCKER_DIR"/{uptime-kuma,upt
 scripts/with-secrets.sh -- bash -c 'sudo chown -R "$PUID:$PGID" "$DOCKER_DIR"'
 ```
 
+Without 1Password (`ENV_TOOL=none`), export `DOCKER_DIR`, `PUID` and `PGID` in
+your shell and run the plain commands instead:
+
+```bash
+sudo mkdir -p "$DOCKER_DIR"/{uptime-kuma,uptime-kuma-ts,speedtest-tracker,speedtest-ts,stirling-pdf,stirling-ts}
+sudo chown -R "$PUID:$PGID" "$DOCKER_DIR"
+```
+
+If you use a different env template, pass it with `--env-file` on the loader
+commands above (or export `SECRETS_ENV_FILE`).
+
 ## Usage
 
 ### NPM Scripts (Quick Access)
