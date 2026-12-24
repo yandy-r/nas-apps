@@ -29,7 +29,7 @@ When adding a service, copy an existing pair in `docker-compose.yml`: json-file 
   `log_debug`, `print_section`), errors (`setup_error_handling` for exit 130 on Ctrl-C, `die`),
   checks (`command_exists`, `require_commands`, `check_docker`, `validate_env_file`,
   `validate_compose_file`), `confirm`, and the `EXIT_*` codes.
-- `scripts/config.sh`: the 12 defaults `manage.sh` reads (`LOG_LEVEL`, `PRUNE_*`,
+- `scripts/config.sh`: the 13 defaults `manage.sh` reads (`LOG_LEVEL`, `PRUNE_*`,
   `PULL_BEFORE_START`, `PULL_TIMEOUT`, `START_TIMEOUT`, `RECREATE_CONTAINERS`, `ENV_TOOL`,
   `COMPOSE_PROJECT_NAME`, `STOP_TIMEOUT`, `REMOVE_ORPHANS`); env vars
   override them.

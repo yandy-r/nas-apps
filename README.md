@@ -13,7 +13,7 @@ This project provides a unified management system for deploying and maintaining 
 - **Professional Bash Utilities**: Comprehensive error handling, logging, and validation
 - **1Password Secrets**: Secrets injected at runtime with the 1Password CLI (`op run`); no secret values in the repo
 - **Service Isolation**: Two-container pattern with dedicated Tailscale sidecars
-- **Flexible Configuration**: 14 settings in `scripts/config.sh`, each overridable by an environment variable
+- **Flexible Configuration**: 13 settings in `scripts/config.sh`, each overridable by an environment variable
 - **NPM Script Shortcuts**: Quick access to common operations
 
 ## Services Included
@@ -56,21 +56,6 @@ Each service uses a Tailscale sidecar architecture:
 - Isolation from host network
 - Secure access without port exposure
 - Easy service discovery via Tailscale DNS
-
-### Management Script Architecture
-
-```
-manage.sh              ← Main entry point
-    ↓
-scripts/utils.sh       ← Core utility library
-    ├── Logging system (color-coded console output)
-    ├── Error handling (signals, cleanup)
-    ├── Validation (Docker, files, commands)
-    └── Helper functions
-    ↓
-scripts/config.sh      ← Default settings
-    └── 14 settings, overridable by env vars
-```
 
 ## Prerequisites
 
@@ -163,12 +148,15 @@ proxied to the app's local port, Funnel off). Nothing to create; edit them only 
 
 ### 4. Create Data Directories
 
+`DOCKER_DIR`, `PUID` and `PGID` live in 1Password, so a plain shell does not have
+them set. Run the commands through the secrets loader, which injects them:
+
 ```bash
 # Create Docker data directories
-sudo mkdir -p "${DOCKER_DIR}"/{uptime-kuma,uptime-kuma-ts,speedtest-tracker,speedtest-ts,stirling-pdf,stirling-ts}
+scripts/with-secrets.sh -- bash -c 'sudo mkdir -p "$DOCKER_DIR"/{uptime-kuma,uptime-kuma-ts,speedtest-tracker,speedtest-ts,stirling-pdf,stirling-ts}'
 
 # Set ownership
-sudo chown -R ${PUID}:${PGID} "${DOCKER_DIR}"
+scripts/with-secrets.sh -- bash -c 'sudo chown -R "$PUID:$PGID" "$DOCKER_DIR"'
 ```
 
 ## Usage
@@ -256,11 +244,13 @@ There is no `start` command; use `deploy`.
 
 ### Configuration Hierarchy
 
-Configuration is loaded in this order (highest priority first):
+The 13 settings in `scripts/config.sh` are defaults: exporting a variable of the
+same name before running `manage.sh` overrides it, for example
+`LOG_LEVEL=DEBUG ./manage.sh deploy`.
 
-1. Command-line flags (`--env-file`, `--compose`)
-2. Environment variables (`export VAR=value`)
-3. Default values in `scripts/config.sh`
+File selection is separate from those settings. `--env-file` and `--compose`
+choose which env and compose files one command uses; they do not change the
+settings above.
 
 ### Key Configuration Variables
 
@@ -291,32 +281,6 @@ PRUNE_VOLUMES=true|false           # Remove unused volumes ⚠️ DANGEROUS (def
 ```bash
 STOP_TIMEOUT=10                    # Graceful stop timeout
 PULL_TIMEOUT=600                   # Image pull timeout
-```
-
-### Example Configurations
-
-#### Development (Fast Iteration)
-
-```bash
-export PULL_BEFORE_START=false
-export LOG_LEVEL=DEBUG
-./manage.sh deploy --skip-pull
-```
-
-#### Preview Before Deploying
-
-```bash
-./manage.sh deploy --dry-run --verbose   # show the compose commands
-./manage.sh deploy
-```
-
-#### Aggressive Cleanup
-
-```bash
-export PRUNE_IMAGES=true
-export PRUNE_NETWORKS=true
-export PRUNE_ALL_IMAGES=true
-./manage.sh prune
 ```
 
 ## Env File Selection
@@ -438,9 +402,10 @@ NEW_SERVICE_VARIABLE=op://NasApps/nas-apps-local/NEW_SERVICE_VARIABLE
 
 ### 4. Create Data Directories
 
+`DOCKER_DIR` lives in 1Password, so run this through the secrets loader:
+
 ```bash
-mkdir -p "${DOCKER_DIR}/new-service-ts"
-mkdir -p "${DOCKER_DIR}/new-service"
+scripts/with-secrets.sh -- bash -c 'mkdir -p "$DOCKER_DIR/new-service-ts" "$DOCKER_DIR/new-service"'
 ```
 
 ### 5. Deploy
@@ -513,10 +478,11 @@ mkdir -p "${DOCKER_DIR}/new-service"
    echo "PUID=$(id -u) PGID=$(id -g)"
    ```
 
-2. Fix directory ownership:
+2. Fix directory ownership (`DOCKER_DIR`, `PUID` and `PGID` live in 1Password,
+   so run it through the secrets loader):
 
    ```bash
-   sudo chown -R ${PUID}:${PGID} ${DOCKER_DIR}
+   scripts/with-secrets.sh -- bash -c 'sudo chown -R "$PUID:$PGID" "$DOCKER_DIR"'
    ```
 
 ### Debug Commands
@@ -549,36 +515,6 @@ If you encounter issues:
 3. Verify configuration: `./manage.sh deploy --dry-run`
 4. Check secrets: `scripts/with-secrets.sh --check`
 
-## Project Structure
-
-```
-nas-apps/
-├── docker-compose.yml           # Service definitions
-├── manage.sh                    # Main management script
-├── package.json                 # NPM script shortcuts
-├── .github/workflows/ci.yml     # CI: secrets policy check, tests, shellcheck
-├── op/
-│   └── local.env                # 1Password references (op://NasApps/nas-apps-local/NAME)
-├── .gitignore                   # Git ignore rules
-├── AGENTS.md / CLAUDE.md        # AI agent instructions
-├── LICENSE                      # MIT
-├── README.md                    # This file
-│
-├── config/                      # Service configurations
-│   └── tailscale/               # Tailscale serve configs
-│       ├── uptime-kuma-ts/
-│       ├── speedtest-ts/
-│       └── stirling-ts/
-│
-├── scripts/                     # Management scripts
-│   ├── utils.sh                 # Core utility library
-│   ├── config.sh                # Default settings
-│   ├── with-secrets.sh          # 1Password secrets loader
-│   ├── secrets-policy-check.sh  # Secrets policy check (CI)
-│   ├── *-test.sh                # Loader and policy-check tests (npm test)
-│   └── README.md                # Scripts documentation
-```
-
 ## Development
 
 ### Running Tests
@@ -601,38 +537,11 @@ if a workflow reads a GitHub secret other than `GITHUB_TOKEN` / `OP_SERVICE_ACCO
 if a tracked `*.yml`, `*.yaml` or `*.tpl` file gives a secret key (token, password, secret, api/app/auth key), even in a comment,
 a literal value instead of an `op://` reference, `${VAR}` or `<placeholder>`.
 
-### Code Style
-
-- Follow existing bash scripting patterns
-- Use utility functions from `scripts/utils.sh`
-- Always call `setup_error_handling` early
-- Use standardized logging (`log_info`, `log_error`, etc.)
-- Handle errors with `die` function
-- Test with `--dry-run` and `--verbose`
-
-### Adding New Scripts
-
-```bash
-#!/usr/bin/env bash
-set -euo pipefail
-
-# Source utilities
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-source "${SCRIPT_DIR}/scripts/utils.sh"
-
-# Setup error handling
-setup_error_handling
-
-# Your script logic
-log_info "Starting operation..."
-check_docker
-
-# ... rest of script
-```
-
 ## Exit Codes
 
-All scripts use standardized exit codes:
+`manage.sh` and the scripts that source `scripts/utils.sh` use these exit codes.
+`scripts/with-secrets.sh` is standalone and has its own codes (1 means `op` is
+signed out; see its header):
 
 | Code  | Meaning                      |
 | ----- | ---------------------------- |
@@ -643,16 +552,6 @@ All scripts use standardized exit codes:
 | `4`   | File not found               |
 | `5`   | Permission denied            |
 | `130` | Interrupted (SIGINT/SIGTERM) |
-
-## Contributing
-
-Contributions are welcome. Please:
-
-1. Follow the existing code style
-2. Add tests for new functionality
-3. Update documentation
-4. Test with `--dry-run` before submitting
-5. Use conventional commit messages
 
 ## License
 
