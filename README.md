@@ -178,19 +178,19 @@ sudo chown -R ${PUID}:${PGID} "${DOCKER_DIR}"
 ```bash
 # Deployment
 npm run deploy              # Deploy all services
-npm run deploy:service -- uptime-kuma   # Deploy single service
-npm run deploy:services -- uptime-kuma,speedtest-tracker  # Deploy multiple
+./manage.sh deploy --service uptime-kuma   # Deploy single service
+./manage.sh deploy --services uptime-kuma,speedtest-tracker  # Deploy multiple
 
 # Pull
 npm run pull                # Pull latest images
 
 # Stop
 npm run stop                # Stop all services
-npm run stop:service -- uptime-kuma
+./manage.sh stop --service uptime-kuma
 
 # Rebuild
 npm run rebuild             # Stop, rebuild, and restart all
-npm run rebuild:service -- speedtest-tracker
+./manage.sh rebuild --service speedtest-tracker
 
 # Delete
 npm run delete              # Stop and remove containers
