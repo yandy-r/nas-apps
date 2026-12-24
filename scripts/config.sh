@@ -3,10 +3,7 @@
 # config.sh - Default settings for manage.sh (sourced by manage.sh).
 #
 # Every setting can be overridden by exporting it before running manage.sh,
-# e.g. `LOG_LEVEL=DEBUG ./manage.sh deploy`.
-
-# Logging: DEBUG | INFO | WARN | ERROR
-LOG_LEVEL="${LOG_LEVEL:-INFO}"
+# e.g. `PULL_BEFORE_START=false ./manage.sh deploy`.
 
 # Cleanup after delete/prune (true | false)
 PRUNE_IMAGES="${PRUNE_IMAGES:-true}"         # dangling images
@@ -27,6 +24,3 @@ ENV_TOOL="${ENV_TOOL:-op}"
 COMPOSE_PROJECT_NAME="${COMPOSE_PROJECT_NAME:-}" # empty = compose default (directory name)
 STOP_TIMEOUT="${STOP_TIMEOUT:-10}"            # seconds before containers are killed
 REMOVE_ORPHANS="${REMOVE_ORPHANS:-true}"      # remove containers not in the compose file
-
-# scripts/with-secrets.sh runs as a child process and reads LOG_LEVEL.
-export LOG_LEVEL

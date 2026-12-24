@@ -67,7 +67,7 @@ OPTIONS:
     --stats             status: also show resource usage
     -h, --help          Show this help
 
-SETTINGS (scripts/config.sh, override with env vars):
+SETTINGS (override with env vars; defaults in scripts/config.sh, utils.sh):
     LOG_LEVEL, PULL_BEFORE_START, PULL_TIMEOUT, START_TIMEOUT,
     RECREATE_CONTAINERS, REMOVE_ORPHANS, STOP_TIMEOUT, PRUNE_IMAGES,
     PRUNE_ALL_IMAGES, PRUNE_NETWORKS, PRUNE_VOLUMES (delete on all services
@@ -119,7 +119,8 @@ parse_arguments() {
       exit "${EXIT_SUCCESS}"
       ;;
     -v | --verbose)
-      export LOG_LEVEL="${LOG_LEVEL_DEBUG}"
+      # shellcheck disable=SC2034 # Read by scripts/utils.sh.
+      LOG_LEVEL="${LOG_LEVEL_DEBUG}"
       ;;
     -d | --dry-run)
       DRY_RUN_MODE=true
