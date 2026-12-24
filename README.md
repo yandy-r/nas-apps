@@ -168,7 +168,7 @@ sudo chown -R "$PUID:$PGID" "$DOCKER_DIR"
 ```
 
 If you use a different env template, pass it with `--env-file` on the loader
-commands above (or export `SECRETS_ENV_FILE`).
+commands above.
 
 ## Usage
 
@@ -317,7 +317,7 @@ scripts/with-secrets.sh --check
 ```
 
 `scripts/with-secrets.sh [--env-file FILE] [--check] [--] command [args...]` scans the env
-file (default `op/local.env`, override with `--env-file` or `SECRETS_ENV_FILE`) for `op://`
+file (default `op/local.env`, override with `--env-file`) for `op://`
 references. With references, it runs `op run --env-file=FILE -- command`. An env file without
 references is refused (exit 3; use `ENV_TOOL=none` instead). It fails fast if `op` is missing
 (exit 2) or signed out (exit 1), and exits 4 if the env file is missing.
