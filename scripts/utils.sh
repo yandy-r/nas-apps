@@ -38,17 +38,15 @@ readonly LOG_LEVEL_DEBUG=0
 readonly LOG_LEVEL_INFO=1
 readonly LOG_LEVEL_WARN=2
 readonly LOG_LEVEL_ERROR=3
-readonly LOG_LEVEL_SUCCESS=4
 
 # Default log level (can be overridden by setting LOG_LEVEL environment variable)
 : "${LOG_LEVEL:=${LOG_LEVEL_INFO}}"
-# Accept the named levels config.sh documents (DEBUG/INFO/WARN/ERROR) as well as numbers
+# Accept named levels (DEBUG/INFO/WARN/ERROR) as well as numbers
 case "${LOG_LEVEL^^}" in
     DEBUG) LOG_LEVEL="${LOG_LEVEL_DEBUG}" ;;
     INFO) LOG_LEVEL="${LOG_LEVEL_INFO}" ;;
     WARN | WARNING) LOG_LEVEL="${LOG_LEVEL_WARN}" ;;
     ERROR) LOG_LEVEL="${LOG_LEVEL_ERROR}" ;;
-    SUCCESS) LOG_LEVEL="${LOG_LEVEL_SUCCESS}" ;;
     *[!0-9]* | '') LOG_LEVEL="${LOG_LEVEL_INFO}" ;;
 esac
 
@@ -137,7 +135,7 @@ log_error() {
 #   $1 - Message
 #------------------------------------------------------------------------------
 log_success() {
-    log_message "SUCCESS" "${1}" "${COLOR_GREEN}" "${LOG_LEVEL_SUCCESS}"
+    log_message "SUCCESS" "${1}" "${COLOR_GREEN}" "${LOG_LEVEL_INFO}"
 }
 
 #------------------------------------------------------------------------------
@@ -268,13 +266,13 @@ check_docker() {
 # Validate that environment file exists
 #
 # Arguments:
-#   $1 - Environment file path (default: .env)
+#   $1 - Environment file path
 #
 # Returns:
 #   0 if file exists, exits with EXIT_FILE_NOT_FOUND otherwise
 #------------------------------------------------------------------------------
 validate_env_file() {
-    local env_file="${1:-.env}"
+    local env_file="${1}"
     
     log_debug "Validating environment file: ${env_file}"
     
@@ -294,13 +292,13 @@ validate_env_file() {
 # Check if docker-compose.yml exists
 #
 # Arguments:
-#   $1 - Optional: Path to docker-compose.yml (default: ./docker-compose.yml)
+#   $1 - Path to Docker Compose file
 #
 # Returns:
 #   0 if file exists, exits with EXIT_FILE_NOT_FOUND otherwise
 #------------------------------------------------------------------------------
 validate_compose_file() {
-    local compose_file="${1:-docker-compose.yml}"
+    local compose_file="${1}"
     
     log_debug "Validating Docker Compose file: ${compose_file}"
     
@@ -369,5 +367,3 @@ confirm() {
             ;;
     esac
 }
-
-log_debug "Utils library loaded successfully"

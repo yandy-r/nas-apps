@@ -3,6 +3,7 @@
 # Usage: scripts/secrets-policy-check-test.sh
 # shellcheck disable=SC2016  # workflow fixtures contain literal ${{ }} expressions
 set -euo pipefail
+unset LOG_LEVEL
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 check="${here}/secrets-policy-check.sh"

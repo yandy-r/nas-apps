@@ -13,7 +13,7 @@ This project provides a unified management system for deploying and maintaining 
 - **Professional Bash Utilities**: Comprehensive error handling, logging, and validation
 - **1Password Secrets**: Secrets injected at runtime with the 1Password CLI (`op run`); no secret values in the repo
 - **Service Isolation**: Two-container pattern with dedicated Tailscale sidecars
-- **Flexible Configuration**: 13 settings in `scripts/config.sh`, each overridable by an environment variable
+- **Flexible Configuration**: 12 settings in `scripts/config.sh` (plus `LOG_LEVEL` in `scripts/utils.sh`), each overridable by an environment variable
 - **NPM Script Shortcuts**: Quick access to common operations
 
 ## Services Included
@@ -255,9 +255,9 @@ There is no `start` command; use `deploy`.
 
 ### Configuration Hierarchy
 
-The 13 settings in `scripts/config.sh` are defaults: exporting a variable of the
-same name before running `manage.sh` overrides it, for example
-`LOG_LEVEL=DEBUG ./manage.sh deploy`.
+The 12 settings in `scripts/config.sh` (plus `LOG_LEVEL` in `scripts/utils.sh`)
+are defaults: exporting a variable of the same name before running `manage.sh`
+overrides it, for example `LOG_LEVEL=DEBUG ./manage.sh deploy`.
 
 File selection is separate from those settings. `--env-file` and `--compose`
 choose which env and compose files one command uses; they do not change the
