@@ -324,7 +324,8 @@ references is refused (exit 3; use `ENV_TOOL=none` instead). It fails fast if `o
 
 #### Without Secret Management
 
-Plain `docker compose`, no env file loading:
+Plain `docker compose`, no env file loading. `manage.sh` refuses `--env-file` in this mode,
+so export the variables in your shell first:
 
 ```bash
 export ENV_TOOL=none

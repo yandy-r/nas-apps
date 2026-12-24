@@ -15,6 +15,6 @@
     "logs": "bash scripts/with-secrets.sh -- docker compose logs",
     "logs:follow": "bash scripts/with-secrets.sh -- docker compose logs --follow",
     "lint:secrets": "bash scripts/secrets-policy-check.sh",
-    "test": "bash scripts/with-secrets-test.sh && bash scripts/secrets-policy-check-test.sh"
+    "test": "bash scripts/with-secrets-test.sh && bash scripts/manage-test.sh && bash scripts/secrets-policy-check-test.sh"
   }
 }
