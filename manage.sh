@@ -33,8 +33,6 @@ FORCE_STOP=false
 DRY_RUN_MODE=false
 CUSTOM_TIMEOUT=""
 
-SHOW_STATUS=false
-SHOW_HEALTH=false
 SHOW_STATS=false
 
 show_usage() {
@@ -52,7 +50,7 @@ COMMANDS:
     prune               Stop and remove containers, then delete their images
                         (images still used by another container are kept;
                         volumes are not touched)
-    status              Show service status (add --health and/or --stats)
+    status              Show service status (add --stats for resource usage)
 
 OPTIONS:
     --service NAME, --services N1,N2
@@ -66,8 +64,7 @@ OPTIONS:
     --skip-pull         deploy/rebuild: do not pull images
     -f, --force         stop/delete/prune: kill instead of a graceful stop
     -t, --timeout SEC   stop/rebuild/delete/prune: stop timeout (default: ${STOP_TIMEOUT}s)
-    --status, --health, --stats
-                        status: sections to show (default: --status)
+    --stats             status: also show resource usage
     -h, --help          Show this help
 
 SETTINGS (scripts/config.sh, override with env vars):
@@ -82,7 +79,7 @@ EXAMPLES:
     ${SCRIPT_NAME} deploy --service uptime-kuma
     ${SCRIPT_NAME} rebuild --services uptime-kuma,speedtest-tracker --yes
     ${SCRIPT_NAME} stop --force --timeout 30
-    ${SCRIPT_NAME} status --health --stats
+    ${SCRIPT_NAME} status --stats
     ${SCRIPT_NAME} deploy --dry-run --verbose
 
 EXIT CODES:
@@ -131,8 +128,6 @@ parse_arguments() {
     -y | --yes) SKIP_CONFIRMATION=true ;;
     -f | --force) FORCE_STOP=true ;;
     --skip-pull) SKIP_PULL=true ;;
-    --status) SHOW_STATUS=true ;;
-    --health) SHOW_HEALTH=true ;;
     --stats) SHOW_STATS=true ;;
     -t | --timeout)
       require_value "$1" "${2:-}"
@@ -387,41 +382,6 @@ show_service_status() {
   done
 }
 
-# Services to inspect: the selection, or every service in the compose file
-status_services() {
-  if [[ "${SERVICE_MODE}" == "all" ]]; then
-    bash -c "$(build_compose_command) config --services" 2>/dev/null | grep -E '^[a-zA-Z0-9_-]+$' || true
-  else
-    printf '%s\n' "${SELECTED_SERVICES[@]}"
-  fi
-}
-
-show_health_status() {
-  print_section "Health Status"
-
-  local compose_cmd service container_name health_status found=false services=()
-  compose_cmd="$(build_compose_command)"
-  mapfile -t services < <(status_services)
-
-  for service in "${services[@]}"; do
-    container_name="$(bash -c "${compose_cmd} ps --all --format '{{.Name}}' ${service}" 2>/dev/null | grep -m1 -E '^[a-zA-Z0-9_.-]+$' || true)"
-    [[ -n "${container_name}" ]] || continue
-    health_status="$(docker inspect --format='{{if .State.Health}}{{.State.Health.Status}}{{end}}' "${container_name}" 2>/dev/null || true)"
-    [[ -n "${health_status}" ]] || continue
-    found=true
-    case "${health_status}" in
-    healthy) echo "  ✓ ${service}: ${health_status}" ;;
-    unhealthy) echo "  ✗ ${service}: ${health_status}" ;;
-    starting) echo "  ⋯ ${service}: ${health_status}" ;;
-    *) echo "  · ${service}: ${health_status}" ;;
-    esac
-  done
-
-  if [[ "${found}" == false ]]; then
-    echo "  No services with health checks configured"
-  fi
-}
-
 show_resource_usage() {
   print_section "Resource Usage"
 
@@ -582,13 +542,10 @@ cmd_status() {
     log_info "[DRY RUN] Would display service status"
     return 0
   fi
-  if [[ "${SHOW_STATUS}" == false ]] && [[ "${SHOW_HEALTH}" == false ]] && [[ "${SHOW_STATS}" == false ]]; then
-    SHOW_STATUS=true
+  show_service_status
+  if [[ "${SHOW_STATS}" == true ]]; then
+    show_resource_usage
   fi
-  [[ "${SHOW_STATUS}" == true ]] && show_service_status
-  [[ "${SHOW_HEALTH}" == true ]] && show_health_status
-  [[ "${SHOW_STATS}" == true ]] && show_resource_usage
-  return 0
 }
 
 main() {

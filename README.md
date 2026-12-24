@@ -232,7 +232,7 @@ npm test                    # Loader and policy-check tests
 | `rebuild` | Stop, pull, and restart            |
 | `delete`  | Stop and remove with cleanup       |
 | `prune`   | Stop, remove, and delete images    |
-| `status`  | Service status; add `--health` and/or `--stats` |
+| `status`  | Service status; add `--stats` for resource usage |
 
 There is no `start` command; use `deploy`.
 
