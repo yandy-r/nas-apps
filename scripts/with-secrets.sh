@@ -13,12 +13,11 @@
 #   scripts/with-secrets.sh [--env-file FILE] [--check] [--] command [args...]
 #
 # Options:
-#   --env-file FILE   Env template (default: $SECRETS_ENV_FILE or op/local.env)
+#   --env-file FILE   Env template (default: op/local.env)
 #   --check           Only run the checks above, then exit 0 if CMD could run
 #   -h, --help        Show this help
 #
 # Environment:
-#   SECRETS_ENV_FILE  Default env template
 #   WITH_SECRETS_OP   1Password CLI binary to use (default: op; for tests)
 #
 # Exit codes: 0 ok, 1 op signed out, 2 op missing, 3 bad arguments or an env
@@ -38,9 +37,9 @@ die() { # die <exit-code> <line>...
   exit "$1"
 }
 
-usage() { sed -n '3,27p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '3,25p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 
-env_file="${SECRETS_ENV_FILE:-${REPO_ROOT}/op/local.env}"
+env_file="${REPO_ROOT}/op/local.env"
 op_bin="${WITH_SECRETS_OP:-op}"
 check_only=false
 
@@ -50,10 +49,6 @@ while [[ $# -gt 0 ]]; do
     [[ $# -ge 2 ]] || die 3 "--env-file needs a path"
     env_file="$2"
     shift 2
-    ;;
-  --env-file=*)
-    env_file="${1#*=}"
-    shift
     ;;
   --check)
     check_only=true
@@ -66,6 +61,9 @@ while [[ $# -gt 0 ]]; do
   --)
     shift
     break
+    ;;
+  -*)
+    die 3 "unknown option: $1 (see --help)"
     ;;
   *)
     break

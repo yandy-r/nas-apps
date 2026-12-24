@@ -107,13 +107,34 @@ else
   not_ok "--check reports without running anything" "signed-in=${c1} missing=${c2} plain=${c3}"
 fi
 
-# 9. SECRETS_ENV_FILE sets the default env file
-rm -f "${STUB_LOG}"
-run env SECRETS_ENV_FILE="${refs}" WITH_SECRETS_OP="${stub}" "${loader}" -- true
-if [[ ${rc} -eq 0 && "$(sed -n 2p "${STUB_LOG}" 2>/dev/null)" == "--env-file=${refs}" ]]; then
-  ok "SECRETS_ENV_FILE sets default file"
+# 9. --help prints header without removed options or script body
+run "${loader}" --help
+if [[ ${rc} -eq 0 && "${out}" == *"Usage:"* && "${out}" == *"op/local.env"* &&
+  "${out}" != *"SECRETS_ENV_FILE"* && "${out}" != *"set -euo pipefail"* ]]; then
+  ok "--help prints clean usage"
 else
-  not_ok "SECRETS_ENV_FILE sets default file" "rc=${rc} out=${out}"
+  not_ok "--help prints clean usage" "rc=${rc} out=${out}"
+fi
+
+# 10. SECRETS_ENV_FILE is ignored (default op/local.env is used) and --env-file= is rejected
+fake_repo="${tmp}/repo"
+mkdir -p "${fake_repo}/scripts" "${fake_repo}/op"
+cp "${loader}" "${fake_repo}/scripts/with-secrets.sh"
+cp "${refs}" "${fake_repo}/op/local.env"
+rm -f "${STUB_LOG}"
+run env SECRETS_ENV_FILE="${plain}" WITH_SECRETS_OP="${stub}" "${fake_repo}/scripts/with-secrets.sh" -- true
+if [[ ${rc} -eq 0 && "$(sed -n 2p "${STUB_LOG}" 2>/dev/null)" == "--env-file=${fake_repo}/op/local.env" ]]; then
+  ok "SECRETS_ENV_FILE is ignored"
+else
+  not_ok "SECRETS_ENV_FILE is ignored" "rc=${rc} out=${out}"
+fi
+
+rm -f "${STUB_LOG}"
+run env WITH_SECRETS_OP="${stub}" "${fake_repo}/scripts/with-secrets.sh" --check --env-file="${plain}"
+if [[ ${rc} -eq 3 && "${out}" == *"unknown option: --env-file="* && ! -f "${STUB_LOG}" ]]; then
+  ok "--env-file= is rejected with exit 3"
+else
+  not_ok "--env-file= is rejected with exit 3" "rc=${rc} out=${out}"
 fi
 
 printf '\n%d passed, %d failed\n' "${passed}" "${failed}"
