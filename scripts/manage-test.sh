@@ -77,10 +77,10 @@ check "op signed out exits 1" 1 "is not signed in"
 
 # ENV_TOOL=op: the chosen file reaches the loader
 run deploy --dry-run --env-file "${refs}"
-check "op passes --env-file to the loader" 0 "with-secrets.sh --env-file ${refs} -- docker compose"
+check "op passes --env-file to the loader" 0 "with-secrets.sh --env-file $(printf '%q' "${refs}") -- docker compose"
 cp "${refs}" "${repo}/op/local.env"
 run deploy --dry-run
-check "op defaults to op/local.env" 0 "with-secrets.sh --env-file ${repo}/op/local.env -- docker compose"
+check "op defaults to op/local.env" 0 "with-secrets.sh --env-file $(printf '%q' "${repo}/op/local.env") -- docker compose"
 
 run ENV_TOOL=bogus deploy --dry-run
 check "an invalid ENV_TOOL exits 3" 3 "Invalid ENV_TOOL setting: bogus"
