@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Tests for how manage.sh picks and checks the env file (ENV_TOOL, --env-file).
+# Tests for how manage.sh picks and checks the env file (ENV_TOOL, --env-file) and
+# for the compose commands it runs, including from paths with spaces.
 # Runs a copy of the repo scripts with stub docker and op CLIs; never calls the real ones.
 # Usage: scripts/manage-test.sh
 set -euo pipefail
@@ -27,10 +28,22 @@ cp "${root}/manage.sh" "${repo}/"
 cp "${root}/scripts/"{utils,config,with-secrets}.sh "${repo}/scripts/"
 printf 'services: {}\n' >"${repo}/docker-compose.yml"
 
-printf '#!/usr/bin/env bash\nexit 0\n' >"${tmp}/bin/docker"
-# Stub op: "whoami" fails when STUB_SIGNED_OUT=1
+# Stub docker: logs each call to STUB_LOG as [arg][arg]..., and prints one name for
+# the two compose queries whose output manage.sh reads
+cat >"${tmp}/bin/docker" <<'EOF'
+#!/usr/bin/env bash
+{ printf '[%s]' "$@"; echo; } >>"${STUB_LOG:-/dev/null}"
+[[ " $* " == *" config --images "* ]] && echo stub-image
+[[ " $* " == *" --status running "* ]] && echo stub-container
+exit 0
+EOF
+# Stub op: "whoami" fails when STUB_SIGNED_OUT=1; "run" runs the command after --
 cat >"${tmp}/bin/op" <<'EOF'
 #!/usr/bin/env bash
+if [[ "$1" == run ]]; then
+  [[ -f "${2#--env-file=}" && "$3" == -- ]] || exit 1
+  exec "${@:4}"
+fi
 [[ "$1" != "whoami" || "${STUB_SIGNED_OUT:-0}" != 1 ]]
 EOF
 chmod +x "${tmp}/bin/docker" "${tmp}/bin/op"
@@ -84,6 +97,71 @@ check "op defaults to op/local.env" 0 "with-secrets.sh --env-file $(printf '%q' 
 
 run ENV_TOOL=bogus deploy --dry-run
 check "an invalid ENV_TOOL exits 3" 3 "Invalid ENV_TOOL setting: bogus"
+
+# Paths with spaces: every command passes them to docker as one argument
+spaced="${tmp}/a b/it's here"
+mkdir -p "${spaced}"
+cp -r "${repo}" "${spaced}/repo"
+cp "${repo}/docker-compose.yml" "${spaced}/other file.yml"
+repo="${spaced}/repo"
+
+# Like run, but out is the compose calls after validation, one per line, without the
+# common "compose -f FILE -p PROJECT" start. A call with another start is kept whole.
+run_logged() { # run_logged <compose file> <run args...>
+  local file="$1"
+  shift
+  : >"${tmp}/log"
+  run STUB_LOG="${tmp}/log" COMPOSE_PROJECT_NAME=proj "$@"
+  [[ ${rc} -eq 0 ]] || return 0
+  out="$(grep '^\[compose\]' "${tmp}/log" | grep -vxF -e '[compose][version]' -e "[compose][-f][${file}][config]" || true)"
+  out="${out//"[compose][-f][${file}][-p][proj]"/}"
+}
+check_calls() { # check_calls <name> <expected call>...
+  local name="$1" want
+  shift
+  want="$(printf '%s\n' "$@")"
+  [[ "${out}" == "${want}" ]] || rc="${rc} (calls differ)"
+  if [[ "${rc}" == 0 ]]; then
+    passed=$((passed + 1))
+    printf 'ok   %s\n' "${name}"
+  else
+    failed=$((failed + 1))
+    printf 'FAIL %s\n     rc=%s out=%s\n' "${name}" "${rc}" "${out}"
+  fi
+}
+
+ps_call='[ps][--all][--format][table {{.Name}}\t{{.Status}}\t{{.Ports}}]'
+up_call='[up][-d][--remove-orphans]'
+for tool in op none; do
+  t="ENV_TOOL=${tool}"
+  default="${repo}/docker-compose.yml"
+  run_logged "${default}" "${t}" REMOVE_ORPHANS=true RECREATE_CONTAINERS=auto PULL_BEFORE_START=true deploy
+  check_calls "${tool}: deploy from a path with spaces" '[pull]' "${up_call}" "${ps_call}"
+  run_logged "${default}" "${t}" pull
+  check_calls "${tool}: pull from a path with spaces" '[pull]'
+  run_logged "${default}" "${t}" stop --yes -t 5
+  check_calls "${tool}: stop from a path with spaces" '[stop][--timeout][5]' "${ps_call}"
+  run_logged "${default}" "${t}" REMOVE_ORPHANS=true RECREATE_CONTAINERS=always PULL_BEFORE_START=true rebuild --yes -t 5
+  check_calls "${tool}: rebuild from a path with spaces" \
+    '[stop][--timeout][5]' '[pull]' "${up_call}[--force-recreate]" "${ps_call}"
+  run_logged "${default}" "${t}" delete --yes --force
+  check_calls "${tool}: delete from a path with spaces" '[kill]' '[rm][-s][-f][-v]'
+  run_logged "${default}" "${t}" prune --yes --force
+  check_calls "${tool}: prune from a path with spaces" '[kill]' '[rm][-s][-f]' '[config][--images]'
+  run_logged "${default}" "${t}" status --stats
+  check_calls "${tool}: status from a path with spaces" "${ps_call}" '[ps][--format][{{.Name}}][--status][running]'
+  run_logged "${spaced}/other file.yml" "${t}" pull --compose "${spaced}/other file.yml"
+  check_calls "${tool}: --compose with spaces" '[pull]'
+done
+
+# Service lists: commas, spaces and empty entries separate names
+run_logged "${repo}/docker-compose.yml" ENV_TOOL=none pull --services 'one, two,,three'
+check_calls "--services passes each name as one argument" '[pull][one][two][three]'
+
+# The dry run prints a command that can be pasted into a shell
+run ENV_TOOL=none COMPOSE_PROJECT_NAME=proj pull --dry-run --service one
+check "dry run quotes a path with spaces" 0 \
+  "Would execute: docker compose -f $(printf '%q' "${repo}/docker-compose.yml") -p proj pull one"
 
 printf '\n%d passed, %d failed\n' "${passed}" "${failed}"
 [[ ${failed} -eq 0 ]]

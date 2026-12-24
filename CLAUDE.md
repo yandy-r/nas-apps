@@ -33,7 +33,8 @@ When adding a service, copy an existing pair in `docker-compose.yml`: json-file 
   `PULL_BEFORE_START`, `PULL_TIMEOUT`, `START_TIMEOUT`, `RECREATE_CONTAINERS`, `ENV_TOOL`,
   `COMPOSE_PROJECT_NAME`, `STOP_TIMEOUT`, `REMOVE_ORPHANS`); env vars
   override them.
-- In `manage.sh`, build compose commands with `build_compose_command` and filter loader/compose
+- In `manage.sh`, start compose commands with the `COMPOSE_CMD` array (set by
+  `build_compose_command`), run them directly, not through `bash -c`, and filter loader/compose
   noise from piped output with `strip_noise`; don't hand-roll either.
 
 ## Secrets (1Password)

@@ -23,6 +23,7 @@ COMPOSE_FILE_PATH=""
 CUSTOM_ENV_FILE=""
 ENV_FILE_PATH=""
 COMMAND=""
+COMPOSE_CMD=() # set by build_compose_command
 
 SELECTED_SERVICES=()
 SERVICE_MODE="all" # all | selected
@@ -102,7 +103,7 @@ parse_service_selection() {
     SELECTED_SERVICES=()
   else
     SERVICE_MODE="selected"
-    IFS=',' read -ra SELECTED_SERVICES <<<"$1"
+    read -ra SELECTED_SERVICES <<<"${1//,/ }"
   fi
   log_debug "Services: ${SELECTED_SERVICES[*]:-all}"
 }
@@ -214,20 +215,23 @@ validate_prerequisites() {
   log_success "Prerequisites and configuration validated"
 }
 
+# Set COMPOSE_CMD, the start of every compose command
 build_compose_command() {
-  local compose_cmd="docker compose"
+  COMPOSE_CMD=()
   if [[ "${ENV_TOOL}" == op ]]; then
-    compose_cmd="$(printf '%q' "${PROJECT_ROOT}/scripts/with-secrets.sh") --env-file $(printf '%q' "${ENV_FILE_PATH}") -- docker compose"
+    COMPOSE_CMD+=("${PROJECT_ROOT}/scripts/with-secrets.sh" --env-file "${ENV_FILE_PATH}" --)
   fi
-  compose_cmd="${compose_cmd} -f ${COMPOSE_FILE_PATH}"
+  COMPOSE_CMD+=(docker compose -f "${COMPOSE_FILE_PATH}")
   if [[ -n "${COMPOSE_PROJECT_NAME}" ]]; then
-    compose_cmd="${compose_cmd} -p ${COMPOSE_PROJECT_NAME}"
+    COMPOSE_CMD+=(-p "${COMPOSE_PROJECT_NAME}")
   fi
-  echo "${compose_cmd}"
 }
 
-get_service_args() {
-  echo "${SELECTED_SERVICES[*]}"
+# Print a command quoted so it can be pasted into a shell (for log messages only)
+format_command() {
+  local quoted
+  printf -v quoted '%q ' "$@"
+  printf '%s' "${quoted% }"
 }
 
 # Drop secrets-loader and docker compose warning noise from piped output, but keep
@@ -256,18 +260,19 @@ confirm_or_exit() {
   fi
 }
 
-# Run a compose subcommand, or print it under --dry-run. Output is shown at debug level.
-run_compose() {
-  local description="$1" cmd
-  cmd="$(build_compose_command) $2"
+# Run a compose subcommand on the selected services, or print it under --dry-run.
+# Output is shown at debug level.
+run_compose() { # run_compose <description> <compose args...>
+  local description="$1"
+  local cmd=("${COMPOSE_CMD[@]}" "${@:2}" "${SELECTED_SERVICES[@]}")
 
   if [[ "${DRY_RUN_MODE}" == true ]]; then
-    log_info "[DRY RUN] Would execute: ${cmd}"
+    log_info "[DRY RUN] Would execute: $(format_command "${cmd[@]}")"
     return 0
   fi
 
   log_info "${description}..."
-  bash -c "${cmd}" 2>&1 | strip_noise | while IFS= read -r line; do
+  "${cmd[@]}" 2>&1 | strip_noise | while IFS= read -r line; do
     log_debug "  ${line}"
   done
 }
@@ -288,16 +293,15 @@ pull_images() {
     return 0
   fi
 
-  local pull_cmd
-  pull_cmd="$(build_compose_command) pull $(get_service_args)"
+  local pull_cmd=("${COMPOSE_CMD[@]}" pull "${SELECTED_SERVICES[@]}")
 
   if [[ "${DRY_RUN_MODE}" == true ]]; then
-    log_info "[DRY RUN] Would execute: ${pull_cmd}"
+    log_info "[DRY RUN] Would execute: $(format_command "${pull_cmd[@]}")"
     return 0
   fi
 
   log_info "Pulling images (timeout: ${PULL_TIMEOUT}s)..."
-  log_debug "Command: ${pull_cmd}"
+  log_debug "Command: $(format_command "${pull_cmd[@]}")"
 
   local output_file exit_code=0
   output_file="$(mktemp)"
@@ -305,7 +309,7 @@ pull_images() {
   trap "rm -f '${output_file}'" RETURN
 
   # Compose v2 already prefixes each line with the service name.
-  timeout "${PULL_TIMEOUT}" bash -c "${pull_cmd}" 2>&1 | tee "${output_file}" | strip_noise || exit_code=$?
+  timeout "${PULL_TIMEOUT}" "${pull_cmd[@]}" 2>&1 | tee "${output_file}" | strip_noise || exit_code=$?
 
   if [[ ${exit_code} -eq 0 ]]; then
     log_success "Images pulled"
@@ -324,29 +328,28 @@ pull_images() {
 start_services() {
   print_section "Starting Services"
 
-  local up_cmd
-  up_cmd="$(build_compose_command) up -d"
-  [[ "${REMOVE_ORPHANS}" == "true" ]] && up_cmd+=" --remove-orphans"
+  local up_cmd=("${COMPOSE_CMD[@]}" up -d)
+  [[ "${REMOVE_ORPHANS}" == "true" ]] && up_cmd+=(--remove-orphans)
   case "${RECREATE_CONTAINERS}" in
-  always) up_cmd+=" --force-recreate" ;;
-  never) up_cmd+=" --no-recreate" ;;
+  always) up_cmd+=(--force-recreate) ;;
+  never) up_cmd+=(--no-recreate) ;;
   esac
-  up_cmd+=" $(get_service_args)"
+  up_cmd+=("${SELECTED_SERVICES[@]}")
 
   if [[ "${DRY_RUN_MODE}" == true ]]; then
-    log_info "[DRY RUN] Would execute: ${up_cmd}"
+    log_info "[DRY RUN] Would execute: $(format_command "${up_cmd[@]}")"
     return 0
   fi
 
   log_info "Starting services (timeout: ${START_TIMEOUT}s)..."
-  log_debug "Command: ${up_cmd}"
+  log_debug "Command: $(format_command "${up_cmd[@]}")"
 
   local output_file exit_code=0
   output_file="$(mktemp)"
   # shellcheck disable=SC2064 # Expand now: a RETURN trap outlives this function's locals.
   trap "rm -f '${output_file}'" RETURN
 
-  timeout "${START_TIMEOUT}" bash -c "${up_cmd}" >"${output_file}" 2>&1 || exit_code=$?
+  timeout "${START_TIMEOUT}" "${up_cmd[@]}" >"${output_file}" 2>&1 || exit_code=$?
 
   if [[ ${exit_code} -eq 0 ]]; then
     strip_noise <"${output_file}" | while IFS= read -r line; do
@@ -375,7 +378,7 @@ show_service_status() {
     return 0
   fi
 
-  bash -c "$(build_compose_command) ps --all --format 'table {{.Name}}\t{{.Status}}\t{{.Ports}}' $(get_service_args)" 2>&1 |
+  "${COMPOSE_CMD[@]}" ps --all --format 'table {{.Name}}\t{{.Status}}\t{{.Ports}}' "${SELECTED_SERVICES[@]}" 2>&1 |
     strip_noise | while IFS= read -r line; do
     log_info "  ${line}"
   done
@@ -385,7 +388,7 @@ show_resource_usage() {
   print_section "Resource Usage"
 
   local containers=()
-  mapfile -t containers < <(bash -c "$(build_compose_command) ps --format '{{.Name}}' --status running $(get_service_args)" 2>/dev/null | grep -E '^[a-zA-Z0-9_.-]+$' || true)
+  mapfile -t containers < <("${COMPOSE_CMD[@]}" ps --format '{{.Name}}' --status running "${SELECTED_SERVICES[@]}" 2>/dev/null | grep -E '^[a-zA-Z0-9_.-]+$' || true)
 
   if [[ ${#containers[@]} -eq 0 ]]; then
     echo "  No running containers found"
@@ -447,17 +450,17 @@ stop_containers() {
 
   if [[ "${FORCE_STOP}" == true ]]; then
     log_warn "Force stop enabled - containers will be killed immediately"
-    run_compose "Killing containers" "kill $(get_service_args)"
+    run_compose "Killing containers" kill
   else
     local timeout="${CUSTOM_TIMEOUT:-${STOP_TIMEOUT}}"
-    run_compose "Stopping containers (timeout: ${timeout}s)" "stop --timeout ${timeout} $(get_service_args)"
+    run_compose "Stopping containers (timeout: ${timeout}s)" stop --timeout "${timeout}"
   fi
 }
 
 # Remove stopped containers; pass -v to also drop their anonymous volumes
 remove_containers() {
   print_section "Removing Containers"
-  run_compose "Removing containers" "rm -s -f ${1:-} $(get_service_args)"
+  run_compose "Removing containers" rm -s -f "$@"
 }
 
 # docker rmi refuses an image that any container still uses, so images shared
@@ -466,7 +469,7 @@ remove_service_images() {
   print_section "Removing Images"
 
   local images=()
-  mapfile -t images < <(bash -c "$(build_compose_command) config --images $(get_service_args)" 2>/dev/null | sort -u)
+  mapfile -t images < <("${COMPOSE_CMD[@]}" config --images "${SELECTED_SERVICES[@]}" 2>/dev/null | sort -u)
 
   if [[ ${#images[@]} -eq 0 ]]; then
     log_warn "No images found for the selected services"
@@ -561,6 +564,7 @@ main() {
 
   resolve_compose_file
   resolve_env_file
+  build_compose_command
 
   log_info "Command: ${COMMAND}"
   log_info "Started at: $(get_timestamp)"
