@@ -28,7 +28,7 @@ When adding a service, copy an existing pair in `docker-compose.yml`: json-file 
 - `scripts/utils.sh`: logging (`log_info`, `log_warn`, `log_error`, `log_success`,
   `log_debug`, `print_section`; `LOG_LEVEL` defaults to `INFO`), errors (`setup_error_handling`
   for exit 130 on Ctrl-C, `die`), checks (`command_exists`, `require_commands`, `check_docker`,
-  `validate_env_file`, `validate_compose_file`), `confirm`, and the `EXIT_*` codes.
+  `validate_compose_file`), `confirm`, and the `EXIT_*` codes.
 - `scripts/config.sh`: the 12 defaults `manage.sh` reads (`PRUNE_*`,
   `PULL_BEFORE_START`, `PULL_TIMEOUT`, `START_TIMEOUT`, `RECREATE_CONTAINERS`, `ENV_TOOL`,
   `COMPOSE_PROJECT_NAME`, `STOP_TIMEOUT`, `REMOVE_ORPHANS`); env vars
@@ -38,7 +38,8 @@ When adding a service, copy an existing pair in `docker-compose.yml`: json-file 
 
 ## Secrets (1Password)
 
-`ENV_TOOL` is `op` (default) or `none` (plain docker compose, no env file loading).
+`ENV_TOOL` is `op` (default) or `none` (plain docker compose, no env file loading;
+`--env-file` is refused).
 
 - Env template: `op/local.env` (tracked, default env file) lists every variable as
   `NAME=op://NasApps/nas-apps-local/NAME`. Values are never committed.
@@ -58,7 +59,7 @@ When adding a service, copy an existing pair in `docker-compose.yml`: json-file 
 ## Checks before a PR
 
 ```bash
-npm test                                  # with-secrets and policy-check tests
+npm test                                  # with-secrets, manage.sh and policy-check tests
 npm run lint:secrets                      # secrets policy
 shellcheck -x manage.sh scripts/*.sh      # CI runs shellcheck too
 ./manage.sh deploy --dry-run --verbose    # see the compose commands without running them

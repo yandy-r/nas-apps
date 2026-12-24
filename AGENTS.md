@@ -4,7 +4,7 @@
 
 - **Deploy/Start**: `npm run deploy` or `./manage.sh deploy` (pull images and start)
 - **Stop**: `npm run stop` or `./manage.sh stop` (graceful shutdown)
-- **Tests**: `npm test` (with-secrets loader and secrets policy-check tests)
+- **Tests**: `npm test` (with-secrets loader, manage.sh env file and secrets policy-check tests)
 - **Secrets policy**: `npm run lint:secrets`
 - **ShellCheck**: `shellcheck -x manage.sh scripts/*.sh` (CI runs it)
 - **Dry run**: `./manage.sh deploy --dry-run --verbose`

@@ -55,7 +55,8 @@ COMMANDS:
 OPTIONS:
     --service NAME, --services N1,N2
                         Target these services (default: all)
-    --env-file PATH     Use a different env file (default: project-root op/local.env)
+    --env-file PATH     Use a different env file (default: project-root op/local.env;
+                        not allowed with ENV_TOOL=none)
     --compose PATH      Compose file (default: docker-compose.yml in the
                         project root; relative paths resolve from the current dir)
     -v, --verbose       Debug output
@@ -137,7 +138,10 @@ parse_arguments() {
         die "Timeout must be a positive integer: ${CUSTOM_TIMEOUT}" "${EXIT_INVALID_ARGUMENT}"
       shift
       ;;
-    --env-file=*) CUSTOM_ENV_FILE="${1#*=}" ;;
+    --env-file=*)
+      require_value --env-file "${1#*=}"
+      CUSTOM_ENV_FILE="${1#*=}"
+      ;;
     --env-file)
       require_value "$1" "${2:-}"
       CUSTOM_ENV_FILE="$2"
@@ -179,8 +183,12 @@ resolve_compose_file() {
   fi
 }
 
+# Only ENV_TOOL=op loads an env file, so refuse --env-file with none
 resolve_env_file() {
-  if [[ -n "${CUSTOM_ENV_FILE}" ]]; then
+  if [[ "${ENV_TOOL}" == none ]]; then
+    [[ -z "${CUSTOM_ENV_FILE}" ]] ||
+      die "--env-file cannot be used with ENV_TOOL=none, which loads no env file" "${EXIT_INVALID_ARGUMENT}"
+  elif [[ -n "${CUSTOM_ENV_FILE}" ]]; then
     ENV_FILE_PATH="$(abs_path "${CUSTOM_ENV_FILE}")"
   else
     ENV_FILE_PATH="${PROJECT_ROOT}/op/local.env"
@@ -194,24 +202,14 @@ validate_prerequisites() {
 
   case "${ENV_TOOL}" in
   op)
-    # with-secrets.sh needs op signed in and an env file of op:// references
-    if [[ -f "${ENV_FILE_PATH}" ]]; then
-      local check_rc=0
-      "${PROJECT_ROOT}/scripts/with-secrets.sh" --check --env-file "${ENV_FILE_PATH}" || check_rc=$?
-      if [[ ${check_rc} -eq 2 ]]; then
-        die "1Password CLI (op) is required for ${ENV_FILE_PATH}" "${EXIT_MISSING_DEPENDENCY}"
-      elif [[ ${check_rc} -eq 3 ]]; then
-        die "${ENV_FILE_PATH} has no op:// references (use ENV_TOOL=none for plain docker compose)" "${EXIT_INVALID_ARGUMENT}"
-      elif [[ ${check_rc} -ne 0 ]]; then
-        die "Secrets loader check failed for ${ENV_FILE_PATH}" "${EXIT_GENERAL_ERROR}"
-      fi
-    fi
+    # The loader prints what is wrong; its exit codes match the EXIT_* codes
+    "${PROJECT_ROOT}/scripts/with-secrets.sh" --check --env-file "${ENV_FILE_PATH}" ||
+      die "Secrets loader check failed for ${ENV_FILE_PATH}" "$?"
     ;;
   none) log_info "ENV_TOOL=none - using plain docker compose" ;;
   *) die "Invalid ENV_TOOL setting: ${ENV_TOOL} (valid: op, none)" "${EXIT_INVALID_ARGUMENT}" ;;
   esac
 
-  validate_env_file "${ENV_FILE_PATH}"
   validate_compose_file "${COMPOSE_FILE_PATH}"
   log_success "Prerequisites and configuration validated"
 }
@@ -568,7 +566,7 @@ main() {
   log_info "Started at: $(get_timestamp)"
   log_info "Environment tool: ${ENV_TOOL}"
   log_info "Compose file: ${COMPOSE_FILE_PATH}"
-  log_info "Environment file: ${ENV_FILE_PATH}"
+  [[ -n "${ENV_FILE_PATH}" ]] && log_info "Environment file: ${ENV_FILE_PATH}"
   [[ "${SERVICE_MODE}" != "all" ]] && log_info "Target services: ${SELECTED_SERVICES[*]}"
 
   validate_prerequisites

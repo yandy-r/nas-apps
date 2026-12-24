@@ -263,32 +263,6 @@ check_docker() {
 }
 
 #------------------------------------------------------------------------------
-# Validate that environment file exists
-#
-# Arguments:
-#   $1 - Environment file path
-#
-# Returns:
-#   0 if file exists, exits with EXIT_FILE_NOT_FOUND otherwise
-#------------------------------------------------------------------------------
-validate_env_file() {
-    local env_file="${1}"
-    
-    log_debug "Validating environment file: ${env_file}"
-    
-    if [[ ! -f "${env_file}" ]]; then
-        die "Environment file not found: ${env_file}" "${EXIT_FILE_NOT_FOUND}"
-    fi
-    
-    if [[ ! -r "${env_file}" ]]; then
-        die "Environment file is not readable: ${env_file}" "${EXIT_PERMISSION_DENIED}"
-    fi
-    
-    log_success "Environment file validated: ${env_file}"
-    return 0
-}
-
-#------------------------------------------------------------------------------
 # Check if docker-compose.yml exists
 #
 # Arguments:
