@@ -11,7 +11,6 @@
     "delete": "bash manage.sh delete --verbose --yes",
     "prune": "bash manage.sh prune --verbose --yes",
     "status": "bash manage.sh status",
-    "status:health": "bash manage.sh status --health",
     "status:stats": "bash manage.sh status --stats",
     "logs": "bash scripts/with-secrets.sh -- docker compose logs",
     "logs:follow": "bash scripts/with-secrets.sh -- docker compose logs --follow",
