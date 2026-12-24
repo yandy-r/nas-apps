@@ -9,7 +9,7 @@
 - **ShellCheck**: `shellcheck -x manage.sh scripts/*.sh` (CI runs it)
 - **Dry run**: `./manage.sh deploy --dry-run --verbose`
 - **Markdown style**: `.markdownlint.json` is editor config only (fenced code blocks, 2-space list indent); no script runs markdownlint
-- **Single service**: `npm run deploy:service -- <service-name>` or `./manage.sh deploy --service=<name>`
+- **Single service**: `./manage.sh deploy --service=<name>`
 - **Logs**: `npm run logs` (view) or `npm run logs:follow` (tail -f)
 
 ## Code Style Guidelines
