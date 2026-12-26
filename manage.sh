@@ -104,6 +104,9 @@ parse_service_selection() {
   else
     SERVICE_MODE="selected"
     read -ra SELECTED_SERVICES <<<"${1//,/ }"
+    if [[ ${#SELECTED_SERVICES[@]} -eq 0 ]]; then
+      die "Option --services requires at least one service name: $1" "${EXIT_INVALID_ARGUMENT}"
+    fi
   fi
   log_debug "Services: ${SELECTED_SERVICES[*]:-all}"
 }
