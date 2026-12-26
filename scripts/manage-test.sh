@@ -176,6 +176,12 @@ done
 run_logged "${repo}/docker-compose.yml" ENV_TOOL=none pull --services 'one, two,,three'
 check_calls "--services passes each name as one argument" '[pull][one][two][three]'
 
+# Only separators select nothing: refuse instead of targeting every service
+run ENV_TOOL=none pull --services ','
+check "--services with only separators exits 3" 3 "requires at least one service name" "Would execute"
+run ENV_TOOL=none pull --service ',,,'
+check "--service with only separators exits 3" 3 "requires at least one service name" "Would execute"
+
 # The dry run prints a command that can be pasted into a shell
 run ENV_TOOL=none COMPOSE_PROJECT_NAME=proj pull --dry-run --service one
 check "dry run quotes a path with spaces" 0 \
