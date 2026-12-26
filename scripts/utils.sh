@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# utils.sh - Professional bash utility library for Docker management scripts
+# utils.sh - Bash utility library for Docker management scripts
 #
 # This library provides reusable functions for logging, error handling,
 # prerequisite validation, and common operations used across Docker
