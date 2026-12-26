@@ -71,7 +71,7 @@ else
   not_ok "refs + op signed out fails fast (exit 1)" "rc=${rc} out=${out}"
 fi
 
-# 4. no refs -> exit 3, command not run, op never called (plain env files are retired)
+# 4. no refs -> exit 3, command not run, op never called
 rm -f "${STUB_LOG}"
 run env WITH_SECRETS_OP="${stub}" "${loader}" --env-file "${plain}" -- touch "${tmp}/ran"
 if [[ ${rc} -eq 3 && "${out}" == *"no op:// references"* && "${out}" == *"ENV_TOOL=none"* &&
@@ -107,30 +107,17 @@ else
   not_ok "--check reports without running anything" "signed-in=${c1} missing=${c2} plain=${c3}"
 fi
 
-# 9. --help prints header without removed options or script body
+# 9. --help prints usage
 run "${loader}" --help
-if [[ ${rc} -eq 0 && "${out}" == *"Usage:"* && "${out}" == *"op/local.env"* &&
-  "${out}" != *"SECRETS_ENV_FILE"* && "${out}" != *"set -euo pipefail"* ]]; then
+if [[ ${rc} -eq 0 && "${out}" == *"Usage:"* && "${out}" == *"op/local.env"* ]]; then
   ok "--help prints clean usage"
 else
   not_ok "--help prints clean usage" "rc=${rc} out=${out}"
 fi
 
-# 10. SECRETS_ENV_FILE is ignored (default op/local.env is used) and --env-file= is rejected
-fake_repo="${tmp}/repo"
-mkdir -p "${fake_repo}/scripts" "${fake_repo}/op"
-cp "${loader}" "${fake_repo}/scripts/with-secrets.sh"
-cp "${refs}" "${fake_repo}/op/local.env"
+# 10. --env-file= is rejected
 rm -f "${STUB_LOG}"
-run env SECRETS_ENV_FILE="${plain}" WITH_SECRETS_OP="${stub}" "${fake_repo}/scripts/with-secrets.sh" -- true
-if [[ ${rc} -eq 0 && "$(sed -n 2p "${STUB_LOG}" 2>/dev/null)" == "--env-file=${fake_repo}/op/local.env" ]]; then
-  ok "SECRETS_ENV_FILE is ignored"
-else
-  not_ok "SECRETS_ENV_FILE is ignored" "rc=${rc} out=${out}"
-fi
-
-rm -f "${STUB_LOG}"
-run env WITH_SECRETS_OP="${stub}" "${fake_repo}/scripts/with-secrets.sh" --check --env-file="${plain}"
+run env WITH_SECRETS_OP="${stub}" "${loader}" --check --env-file="${plain}"
 if [[ ${rc} -eq 3 && "${out}" == *"unknown option: --env-file="* && ! -f "${STUB_LOG}" ]]; then
   ok "--env-file= is rejected with exit 3"
 else

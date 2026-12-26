@@ -62,7 +62,7 @@ readonly SCRIPT_START_TIME
 # Get timestamp for log entries
 #
 # Returns:
-#   ISO 8601 formatted timestamp
+#   Timestamp formatted as YYYY-MM-DD HH:MM:SS
 #------------------------------------------------------------------------------
 get_timestamp() {
     date '+%Y-%m-%d %H:%M:%S'

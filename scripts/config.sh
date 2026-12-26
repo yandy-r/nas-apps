@@ -5,7 +5,7 @@
 # Every setting can be overridden by exporting it before running manage.sh,
 # e.g. `PULL_BEFORE_START=false ./manage.sh deploy`.
 
-# Cleanup after deploy/delete (true | false); volumes are never pruned
+# Cleanup after deploy/delete (true | false)
 PRUNE_IMAGES="${PRUNE_IMAGES:-true}"         # dangling images
 PRUNE_NETWORKS="${PRUNE_NETWORKS:-true}"     # unused networks
 PRUNE_ALL_IMAGES="${PRUNE_ALL_IMAGES:-false}" # all unused images, not just dangling

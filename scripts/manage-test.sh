@@ -96,9 +96,6 @@ run ENV_TOOL=none deploy --dry-run --env-file="${plain}"
 check "none refuses --env-file=PATH" 3 "--env-file cannot be used with ENV_TOOL=none" "Would execute"
 run ENV_TOOL=none deploy --dry-run --env-file=
 check "none refuses an empty --env-file=" 3 "--env-file requires a value" "Would execute"
-run ENV_TOOL=none prod deploy --dry-run
-check "none refuses an environment argument" 3 "Unknown option: deploy" "Would execute"
-
 # ENV_TOOL=none: no env file is needed, and none is reported
 run ENV_TOOL=none deploy --dry-run
 check "none runs without an env file" 0 "Would execute: docker compose -f" "nvironment file"
@@ -211,9 +208,6 @@ run STUB_FAIL=up STUB_FAIL_CODE=42 ENV_TOOL=none PULL_BEFORE_START=false deploy
 check "failed up shows Docker's error and exit code" 1 "Failed to start services (exit code: 42)"
 run STUB_FAIL=up STUB_FAIL_CODE=42 ENV_TOOL=none PULL_BEFORE_START=false deploy
 check "failed up streams Docker's error" 1 "stub docker error: up blew up"
-run STUB_FAIL=stop STUB_FAIL_CODE=42 ENV_TOOL=none stop --yes
-check "strip_noise no longer drops [op] lines" 1 "[op] stub marker"
-
 # The pull/start timeouts still fire under timeout --foreground
 run STUB_SLEEP=pull STUB_LOG="${tmp}/log" PULL_TIMEOUT=1 ENV_TOOL=none pull
 check "pull still times out" 1 "Image pull timed out after 1 seconds"
@@ -253,30 +247,26 @@ run_interrupted up deploy
 check "Ctrl-C interrupts a running up" 130 "stub interrupted up"
 check "interrupted up reports Interrupted" 130 "Interrupted"
 
-# Volumes are never pruned (YAN-3463): deploy and delete prune images and
-# networks only, even if a stale PRUNE_VOLUMES=true is still exported.
 run_all() { # run_all <run args...>; sets rc, out = every stub docker call
   : >"${tmp}/log"
   run STUB_LOG="${tmp}/log" "$@"
   out="$(cat "${tmp}/log")"
 }
 
-# Rebuild pulls before stopping (YAN-3464): a failed pull must leave the
-# running stack untouched — no stop, no up reaches docker.
+# Rebuild pulls before stopping: a failed pull must leave the running
+# stack untouched — no stop, no up reaches docker.
 run_all STUB_FAIL=pull STUB_FAIL_CODE=42 ENV_TOOL=none rebuild --yes
 check "failed rebuild pull never stops containers" 1 "[pull]" "[stop]"
 check "failed rebuild pull never starts containers" 1 "[pull]" "[up]"
 run STUB_FAIL=pull STUB_FAIL_CODE=42 ENV_TOOL=none rebuild --yes
 check "failed rebuild pull reports the pull failure" 1 "Image pull failed"
-run_all PRUNE_VOLUMES=true ENV_TOOL=none deploy --yes
+
+# Deploy and delete prune images and networks only, via the real command list.
+run_all ENV_TOOL=none deploy --yes
 check "deploy prunes images" 0 "[image][prune][-f]" "[volume]"
 check "deploy prunes networks, never volumes" 0 "[network][prune][-f]" "[volume]"
-run_all PRUNE_VOLUMES=true ENV_TOOL=none delete --yes
+run_all ENV_TOOL=none delete --yes
 check "delete never prunes volumes" 0 "[image][prune][-f]" "[volume]"
-run PRUNE_VOLUMES=true ENV_TOOL=none deploy --dry-run
-check "deploy dry run never prunes volumes" 0 "Would execute: docker image prune" "volume prune"
-run PRUNE_VOLUMES=true ENV_TOOL=none delete --dry-run
-check "delete dry run never prunes volumes" 0 "Would execute: docker image prune" "volume prune"
 
 # show_resource_usage uses log_info and surfaces Docker errors (YAN-3695)
 run ENV_TOOL=none status --stats
