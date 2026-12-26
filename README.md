@@ -1,6 +1,6 @@
 # NAS Apps - Self-Hosted Family Services
 
-A production-ready Docker application management system for running self-hosted family services with Tailscale networking integration. Built with enterprise-grade bash scripting, comprehensive error handling, and flexible configuration management.
+A Docker application management system for running self-hosted family services with Tailscale networking integration.
 
 ## Overview
 
@@ -10,7 +10,6 @@ This project provides a unified management system for deploying and maintaining 
 
 - **Unified Management Interface**: Single `manage.sh` script for all Docker operations
 - **Tailscale Integration**: Secure zero-trust networking for all services
-- **Professional Bash Utilities**: Comprehensive error handling, logging, and validation
 - **1Password Secrets**: Secrets injected at runtime with the 1Password CLI (`op run`); no secret values in the repo
 - **Service Isolation**: Two-container pattern with dedicated Tailscale sidecars
 - **Flexible Configuration**: 11 settings in `scripts/config.sh` (plus `LOG_LEVEL` in `scripts/utils.sh`), each overridable by an environment variable
@@ -20,9 +19,9 @@ This project provides a unified management system for deploying and maintaining 
 
 | Service               | Description                                         | Access Method              |
 | --------------------- | --------------------------------------------------- | -------------------------- |
-| **Uptime Kuma**       | Uptime monitoring and status pages                  | `uptime-kuma.${TS_DOMAIN}` |
-| **Speedtest Tracker** | Internet speed monitoring and history               | `speedtest.${TS_DOMAIN}`   |
-| **Stirling PDF**      | Powerful PDF manipulation tools                     | `stirling.${TS_DOMAIN}`    |
+| **Uptime Kuma**       | Uptime monitoring and status pages                  | `uptime-kuma.<your tailnet domain>` |
+| **Speedtest Tracker** | Internet speed monitoring and history               | `speedtest.<your tailnet domain>`   |
+| **Stirling PDF**      | Powerful PDF manipulation tools                     | `stirling.<your tailnet domain>`    |
 
 Each service includes:
 
@@ -64,7 +63,7 @@ Each service uses a Tailscale sidecar architecture:
 - **Docker**: Version 20.10 or higher
 - **Docker Compose**: Version 2.0 or higher
 - **Tailscale**: Active Tailscale account with auth key
-- **Bash**: Version 4.0 or higher
+- **Bash**: Version 4.4 or higher
 - **Node.js**: Version 16+ (for npm scripts, optional)
 
 - **1Password CLI** (`op`): Loads secrets at runtime (default `ENV_TOOL=op`)
@@ -432,7 +431,7 @@ scripts/with-secrets.sh -- bash -c 'mkdir -p "$DOCKER_DIR/new-service-ts" "$DOCK
 
 #### Services Not Accessible via Tailscale
 
-**Problem**: Cannot access service at `service.${TS_DOMAIN}`
+**Problem**: Cannot access service at `service.<your tailnet domain>`
 
 **Solutions**:
 
@@ -518,15 +517,6 @@ docker exec <service>-ts tailscale status
 docker exec <service>-ts tailscale serve status
 ```
 
-### Getting Help
-
-If you encounter issues:
-
-1. Enable verbose logging: `--verbose`
-2. Check the logs: `npm run logs:follow`
-3. Verify configuration: `./manage.sh deploy --dry-run`
-4. Check secrets: `scripts/with-secrets.sh --check`
-
 ## Development
 
 ### Running Tests
@@ -568,14 +558,3 @@ signed out; see its header):
 ## License
 
 MIT. See [LICENSE](LICENSE).
-
-## Acknowledgments
-
-- **Tailscale**: Zero-trust networking platform
-- **Docker**: Container platform
-- **1Password CLI**: Runtime secret injection
-- All the amazing open-source projects we host
-
----
-
-**Maintained By**: yandy-r
