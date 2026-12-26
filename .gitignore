@@ -4,8 +4,4 @@
 *.env.local
 *.env.bak
 !*.example
-# Previously rendered configs may contain secrets.
-*.rendered.yml
-*.rendered.yaml
-autoscan.yml
 .vscode/settings.json
