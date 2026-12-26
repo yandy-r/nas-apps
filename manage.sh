@@ -380,19 +380,48 @@ show_service_status() {
 show_resource_usage() {
   print_section "Resource Usage"
 
+  local ps_output line exit_code=0
+  ps_output="$("${COMPOSE_CMD[@]}" ps --format '{{.Name}}' --status running "${SELECTED_SERVICES[@]}" 2>&1)" || exit_code=$?
+
+  if [[ ${exit_code} -ne 0 ]]; then
+    while IFS= read -r line; do
+      if [[ -n "${line}" ]]; then log_error "  ${line}"; fi
+    done < <(printf '%s\n' "${ps_output}" | strip_noise)
+    log_error "Failed to list running containers (exit code: ${exit_code})"
+    return 1
+  fi
+
   local containers=()
-  mapfile -t containers < <("${COMPOSE_CMD[@]}" ps --format '{{.Name}}' --status running "${SELECTED_SERVICES[@]}" 2>/dev/null | grep -E '^[a-zA-Z0-9_.-]+$' || true)
+  while IFS= read -r line; do
+    if [[ "${line}" =~ ^[a-zA-Z0-9_.-]+$ ]]; then
+      containers+=("${line}")
+    elif [[ -n "${line}" ]]; then
+      log_warn "  ${line}"
+    fi
+  done < <(printf '%s\n' "${ps_output}" | strip_noise)
 
   if [[ ${#containers[@]} -eq 0 ]]; then
-    echo "  No running containers found"
+    log_info "  No running containers found"
     return 0
   fi
 
-  docker stats --no-stream \
+  local stats_output stats_exit_code=0
+  stats_output="$(docker stats --no-stream \
     --format "table {{.Container}}\t{{.CPUPerc}}\t{{.MemUsage}}\t{{.MemPerc}}\t{{.NetIO}}\t{{.BlockIO}}" \
-    "${containers[@]}" 2>/dev/null | while IFS= read -r line; do
-    echo "  ${line}"
-  done
+    "${containers[@]}" 2>&1)" || stats_exit_code=$?
+
+  local log_fn=log_info
+  if [[ ${stats_exit_code} -ne 0 ]]; then
+    log_fn=log_error
+  fi
+  while IFS= read -r line; do
+    if [[ -n "${line}" ]]; then "${log_fn}" "  ${line}"; fi
+  done < <(printf '%s\n' "${stats_output}" | strip_noise)
+
+  if [[ ${stats_exit_code} -ne 0 ]]; then
+    log_error "Failed to get container resource usage (exit code: ${stats_exit_code})"
+    return 1
+  fi
 }
 
 prune_resources() {
@@ -530,7 +559,7 @@ cmd_status() {
   fi
   show_service_status
   if [[ "${SHOW_STATS}" == true ]]; then
-    show_resource_usage
+    show_resource_usage || die "Failed to show resource usage"
   fi
 }
 
