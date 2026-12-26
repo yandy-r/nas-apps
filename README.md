@@ -188,7 +188,7 @@ npm run stop                # Stop all services
 ./manage.sh stop --service uptime-kuma
 
 # Rebuild
-npm run rebuild             # Stop, rebuild, and restart all
+npm run rebuild             # Pull, then stop and restart all (a failed pull leaves the stack running)
 ./manage.sh rebuild --service speedtest-tracker
 
 # Delete
@@ -229,7 +229,7 @@ npm test                    # Loader and policy-check tests
 | `pull`    | Pull latest Docker images          |
 | `deploy`  | Pull images and start services     |
 | `stop`    | Stop services (containers remain)  |
-| `rebuild` | Stop, pull, and restart            |
+| `rebuild` | Pull, stop, and restart            |
 | `delete`  | Stop and remove with cleanup       |
 | `prune`   | Stop, remove, and delete images    |
 | `status`  | Service status; add `--stats` for resource usage |

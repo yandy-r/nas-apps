@@ -45,7 +45,8 @@ COMMANDS:
     deploy              Pull images (unless --skip-pull), start services, prune
                         unused resources
     stop                Stop services; containers are kept
-    rebuild             Stop, pull and start services
+    rebuild             Pull, stop and start services (a failed pull leaves
+                        the running stack untouched)
     delete              Stop and remove containers and their anonymous volumes,
                         then prune unused resources (named volumes are kept)
     prune               Stop and remove containers, then delete their images
@@ -497,8 +498,9 @@ cmd_stop() {
 
 cmd_rebuild() {
   confirm_or_exit "rebuild" "y"
-  stop_containers || die "Failed to stop containers"
+  # Pull first: a failed pull must leave the running stack untouched.
   pull_images || die "Image pull failed"
+  stop_containers || die "Failed to stop containers"
   start_services || die "Service startup failed"
   show_service_status
 }
