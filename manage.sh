@@ -304,8 +304,10 @@ pull_images() {
   log_debug "Command: $(format_command "${pull_cmd[@]}")"
 
   # Compose v2 already prefixes each line with the service name.
+  # --foreground keeps Docker in this process group, so Ctrl-C reaches it;
+  # plain timeout puts it in another group and Ctrl-C is ignored.
   local exit_code=0
-  run_streamed timeout "${PULL_TIMEOUT}" "${pull_cmd[@]}" || exit_code=$?
+  run_streamed timeout --foreground "${PULL_TIMEOUT}" "${pull_cmd[@]}" || exit_code=$?
 
   if [[ ${exit_code} -eq 0 ]]; then
     log_success "Images pulled"
@@ -339,8 +341,9 @@ start_services() {
   log_info "Starting services (timeout: ${START_TIMEOUT}s)..."
   log_debug "Command: $(format_command "${up_cmd[@]}")"
 
+  # --foreground: see pull_images (Ctrl-C must reach Docker).
   local exit_code=0
-  run_streamed timeout "${START_TIMEOUT}" "${up_cmd[@]}" || exit_code=$?
+  run_streamed timeout --foreground "${START_TIMEOUT}" "${up_cmd[@]}" || exit_code=$?
 
   if [[ ${exit_code} -eq 0 ]]; then
     log_success "Services started"

@@ -42,6 +42,15 @@ if [[ -n "${STUB_FAIL:-}" ]]; then
     fi
   done
 fi
+if [[ -n "${STUB_SLEEP:-}" ]]; then
+  for arg in "$@"; do
+    if [[ "${arg}" == "${STUB_SLEEP}" ]]; then
+      trap 'printf "stub interrupted %s\n" "${STUB_SLEEP}" >>"${STUB_LOG:-/dev/null}"; exit 130' INT
+      printf 'stub sleeping %s\n' "${STUB_SLEEP}" >>"${STUB_LOG:-/dev/null}"
+      for _ in $(seq 1 30); do sleep 1; done
+    fi
+  done
+fi
 [[ " $* " == *" config --images "* ]] && echo stub-image
 [[ " $* " == *" --status running "* ]] && echo stub-container
 exit 0
@@ -191,6 +200,45 @@ run STUB_FAIL=up STUB_FAIL_CODE=42 ENV_TOOL=none PULL_BEFORE_START=false deploy
 check "failed up streams Docker's error" 1 "stub docker error: up blew up"
 run STUB_FAIL=stop STUB_FAIL_CODE=42 ENV_TOOL=none stop --yes
 check "strip_noise no longer drops [op] lines" 1 "[op] stub marker"
+
+# The pull/start timeouts still fire under timeout --foreground
+run STUB_SLEEP=pull STUB_LOG="${tmp}/log" PULL_TIMEOUT=1 ENV_TOOL=none pull
+check "pull still times out" 1 "Image pull timed out after 1 seconds"
+run STUB_SLEEP=up STUB_LOG="${tmp}/log" START_TIMEOUT=1 PULL_BEFORE_START=false ENV_TOOL=none deploy
+check "up still times out" 1 "Service startup timed out after 1 seconds"
+
+# Ctrl-C (SIGINT to manage.sh's process group, as a terminal sends it) reaches
+# the stub docker during pull and up, and manage.sh exits 130 promptly instead
+# of running the stub's 30s sleep to the end. Background shells inherit SIGINT
+# ignored, so env --default-signal restores the terminal disposition first.
+run_interrupted() { # run_interrupted <sleep-arg> <manage.sh args...>; sets rc, out
+  local sleep_arg="$1"
+  shift
+  : >"${tmp}/log"
+  # shellcheck disable=SC2016 # $$, $1 and $@ below are for the inner bash
+  setsid env --default-signal=INT,TERM \
+    PATH="${tmp}/bin:${PATH}" STUB_LOG="${tmp}/log" STUB_SLEEP="${sleep_arg}" ENV_TOOL=none \
+    bash -c 'printf %s "$$" >"$1"; shift; exec bash "$@"' _ "${tmp}/pid" "${repo}/manage.sh" "$@" \
+    >"${tmp}/out" 2>&1 &
+  local bg=$! i
+  for i in $(seq 1 50); do grep -q "stub sleeping ${sleep_arg}" "${tmp}/log" && break; sleep 0.2; done
+  kill -INT -- "-$(cat "${tmp}/pid")"
+  for i in $(seq 1 50); do kill -0 "${bg}" 2>/dev/null || break; sleep 0.2; done
+  if kill -0 "${bg}" 2>/dev/null; then
+    kill -KILL -- "-$(cat "${tmp}/pid")" 2>/dev/null
+    rc=999 # still running after 10s: Ctrl-C did not interrupt it
+  else
+    rc=0
+    wait "${bg}" || rc=$?
+  fi
+  out="$(cat "${tmp}/out" "${tmp}/log")"
+}
+run_interrupted pull pull
+check "Ctrl-C interrupts a running pull" 130 "stub interrupted pull"
+check "interrupted pull reports Interrupted" 130 "Interrupted"
+run_interrupted up deploy
+check "Ctrl-C interrupts a running up" 130 "stub interrupted up"
+check "interrupted up reports Interrupted" 130 "Interrupted"
 
 printf '\n%d passed, %d failed\n' "${passed}" "${failed}"
 [[ ${failed} -eq 0 ]]
