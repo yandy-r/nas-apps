@@ -72,8 +72,7 @@ OPTIONS:
 SETTINGS (override with env vars; defaults in scripts/config.sh, utils.sh):
     LOG_LEVEL, PULL_BEFORE_START, PULL_TIMEOUT, START_TIMEOUT,
     RECREATE_CONTAINERS, REMOVE_ORPHANS, STOP_TIMEOUT, PRUNE_IMAGES,
-    PRUNE_ALL_IMAGES, PRUNE_NETWORKS, PRUNE_VOLUMES (delete on all services
-    only; runs 'docker volume prune'), ENV_TOOL (op | none),
+    PRUNE_ALL_IMAGES, PRUNE_NETWORKS, ENV_TOOL (op | none),
     COMPOSE_PROJECT_NAME
 
 EXAMPLES:
@@ -398,13 +397,6 @@ prune_resources() {
   local kinds=()
   [[ "${PRUNE_IMAGES}" == "true" ]] && kinds+=(image)
   [[ "${PRUNE_NETWORKS}" == "true" ]] && kinds+=(network)
-  if [[ "${PRUNE_VOLUMES}" == "true" ]] && [[ "${SERVICE_MODE}" == "all" ]]; then
-    log_warn "Volume pruning is enabled - this will delete unused volume data!"
-    if [[ "${SKIP_CONFIRMATION}" == true ]] || [[ "${DRY_RUN_MODE}" == true ]] ||
-      confirm "Are you sure you want to prune volumes?" "n"; then
-      kinds+=(volume)
-    fi
-  fi
 
   if [[ ${#kinds[@]} -eq 0 ]]; then
     log_info "Resource pruning disabled by configuration"
@@ -512,10 +504,7 @@ cmd_rebuild() {
 }
 
 cmd_delete() {
-  local warning="This will stop and remove containers (with their anonymous volumes) and prune unused resources"
-  if [[ "${PRUNE_VOLUMES}" == "true" ]] && [[ "${SERVICE_MODE}" == "all" ]]; then
-    warning+=", including unused volumes via docker volume prune (PRUNE_VOLUMES=true)"
-  fi
+  local warning="This will stop and remove containers (with their anonymous volumes) and prune unused resources (named volumes are kept)"
   confirm_or_exit "delete" "n" "${warning}"
   stop_containers || die "Failed to stop containers"
   remove_containers -v || die "Failed to remove containers"

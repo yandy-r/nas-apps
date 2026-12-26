@@ -240,5 +240,22 @@ run_interrupted up deploy
 check "Ctrl-C interrupts a running up" 130 "stub interrupted up"
 check "interrupted up reports Interrupted" 130 "Interrupted"
 
+# Volumes are never pruned (YAN-3463): deploy and delete prune images and
+# networks only, even if a stale PRUNE_VOLUMES=true is still exported.
+run_all() { # run_all <run args...>; sets rc, out = every stub docker call
+  : >"${tmp}/log"
+  run STUB_LOG="${tmp}/log" "$@"
+  out="$(cat "${tmp}/log")"
+}
+run_all PRUNE_VOLUMES=true ENV_TOOL=none deploy --yes
+check "deploy prunes images" 0 "[image][prune][-f]" "[volume]"
+check "deploy prunes networks, never volumes" 0 "[network][prune][-f]" "[volume]"
+run_all PRUNE_VOLUMES=true ENV_TOOL=none delete --yes
+check "delete never prunes volumes" 0 "[image][prune][-f]" "[volume]"
+run PRUNE_VOLUMES=true ENV_TOOL=none deploy --dry-run
+check "deploy dry run never prunes volumes" 0 "Would execute: docker image prune" "volume prune"
+run PRUNE_VOLUMES=true ENV_TOOL=none delete --dry-run
+check "delete dry run never prunes volumes" 0 "Would execute: docker image prune" "volume prune"
+
 printf '\n%d passed, %d failed\n' "${passed}" "${failed}"
 [[ ${failed} -eq 0 ]]
