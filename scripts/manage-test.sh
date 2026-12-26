@@ -161,7 +161,7 @@ for tool in op none; do
   check_calls "${tool}: stop from a path with spaces" '[stop][--timeout][5]' "${ps_call}"
   run_logged "${default}" "${t}" REMOVE_ORPHANS=true RECREATE_CONTAINERS=always PULL_BEFORE_START=true rebuild --yes -t 5
   check_calls "${tool}: rebuild from a path with spaces" \
-    '[stop][--timeout][5]' '[pull]' "${up_call}[--force-recreate]" "${ps_call}"
+    '[pull]' '[stop][--timeout][5]' "${up_call}[--force-recreate]" "${ps_call}"
   run_logged "${default}" "${t}" delete --yes --force
   check_calls "${tool}: delete from a path with spaces" '[kill]' '[rm][-s][-f][-v]'
   run_logged "${default}" "${t}" prune --yes --force
@@ -247,6 +247,14 @@ run_all() { # run_all <run args...>; sets rc, out = every stub docker call
   run STUB_LOG="${tmp}/log" "$@"
   out="$(cat "${tmp}/log")"
 }
+
+# Rebuild pulls before stopping (YAN-3464): a failed pull must leave the
+# running stack untouched — no stop, no up reaches docker.
+run_all STUB_FAIL=pull STUB_FAIL_CODE=42 ENV_TOOL=none rebuild --yes
+check "failed rebuild pull never stops containers" 1 "[pull]" "[stop]"
+check "failed rebuild pull never starts containers" 1 "[pull]" "[up]"
+run STUB_FAIL=pull STUB_FAIL_CODE=42 ENV_TOOL=none rebuild --yes
+check "failed rebuild pull reports the pull failure" 1 "Image pull failed"
 run_all PRUNE_VOLUMES=true ENV_TOOL=none deploy --yes
 check "deploy prunes images" 0 "[image][prune][-f]" "[volume]"
 check "deploy prunes networks, never volumes" 0 "[network][prune][-f]" "[volume]"
