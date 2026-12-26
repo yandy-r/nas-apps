@@ -16,14 +16,8 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       - name: Secrets policy check
-        run: bash scripts/secrets-policy-check.sh
+        run: npm run lint:secrets
       - name: Loader and policy tests
-        run: |
-          bash scripts/with-secrets-test.sh
-          bash scripts/manage-test.sh
-          bash scripts/secrets-policy-check-test.sh
+        run: npm test
       - name: ShellCheck
-        run: >-
-          shellcheck scripts/with-secrets.sh scripts/with-secrets-test.sh
-          scripts/secrets-policy-check.sh scripts/secrets-policy-check-test.sh
-          manage.sh scripts/manage-test.sh scripts/utils.sh scripts/config.sh
+        run: shellcheck -x manage.sh scripts/*.sh
