@@ -52,7 +52,14 @@ if [[ -n "${STUB_SLEEP:-}" ]]; then
   done
 fi
 [[ " $* " == *" config --images "* ]] && echo stub-image
-[[ " $* " == *" --status running "* ]] && echo stub-container
+if [[ " $* " == *" --status running "* ]]; then
+  if [[ "${STUB_PS_WARN:-0}" == 1 ]]; then
+    echo 'time="2026-12-26T00:00:00Z" level=warning msg="obsolete"' >&2
+    echo 'WARN[0000] The "FOO" variable is not set.' >&2
+  fi
+  [[ "${STUB_NO_RUNNING:-0}" != 1 ]] && echo stub-container
+fi
+[[ "$1" == stats ]] && printf 'CONTAINER   CPU %%\nstub-container   0.50%%\n'
 exit 0
 EOF
 # Stub op: "whoami" fails when STUB_SIGNED_OUT=1; "run" runs the command after --
@@ -270,6 +277,41 @@ run PRUNE_VOLUMES=true ENV_TOOL=none deploy --dry-run
 check "deploy dry run never prunes volumes" 0 "Would execute: docker image prune" "volume prune"
 run PRUNE_VOLUMES=true ENV_TOOL=none delete --dry-run
 check "delete dry run never prunes volumes" 0 "Would execute: docker image prune" "volume prune"
+
+# show_resource_usage uses log_info and surfaces Docker errors (YAN-3695)
+run ENV_TOOL=none status --stats
+check "status --stats logs stats via log_info" 0 "INFO:   stub-container   0.50%"
+run LOG_LEVEL=WARN ENV_TOOL=none status --stats
+check "status --stats respects LOG_LEVEL for stats output" 0 "Resource Usage" "stub-container   0.50%"
+run STUB_NO_RUNNING=1 ENV_TOOL=none status --stats
+check "status --stats logs empty state via log_info" 0 "INFO:   No running containers found"
+run STUB_NO_RUNNING=1 LOG_LEVEL=WARN ENV_TOOL=none status --stats
+check "status --stats respects LOG_LEVEL for empty state" 0 "Resource Usage" "No running containers found"
+run STUB_FAIL=running STUB_FAIL_CODE=42 ENV_TOOL=none status --stats
+check "failed ps in status --stats shows Docker's error and does not say no containers" 1 \
+  "ERROR:   stub docker error: running blew up" "No running containers found"
+run STUB_FAIL=running STUB_FAIL_CODE=42 ENV_TOOL=none status --stats
+check "failed ps in status --stats reports exit code" 1 \
+  "Failed to list running containers (exit code: 42)"
+run STUB_FAIL=running STUB_FAIL_CODE=42 LOG_LEVEL=ERROR ENV_TOOL=none status --stats
+check "failed ps in status --stats shows error at LOG_LEVEL=ERROR" 1 \
+  "ERROR:   stub docker error: running blew up"
+run STUB_FAIL=stats STUB_FAIL_CODE=42 ENV_TOOL=none status --stats
+check "failed docker stats shows Docker's error" 1 \
+  "ERROR:   stub docker error: stats blew up"
+run STUB_FAIL=stats STUB_FAIL_CODE=42 ENV_TOOL=none status --stats
+check "failed docker stats reports exit code" 1 \
+  "Failed to get container resource usage (exit code: 42)"
+run STUB_FAIL=stats STUB_FAIL_CODE=42 LOG_LEVEL=ERROR ENV_TOOL=none status --stats
+check "failed docker stats shows error at LOG_LEVEL=ERROR" 1 \
+  "ERROR:   stub docker error: stats blew up"
+run STUB_PS_WARN=1 ENV_TOOL=none status --stats
+check "status --stats surfaces compose ps warnings and filters noise" 0 \
+  'WARN:   WARN[0000] The "FOO" variable is not set.' "level=warning"
+run_all STUB_PS_WARN=1 ENV_TOOL=none status --stats
+check "status --stats passes only container names to docker stats" 0 \
+  "[stats][--no-stream][--format][table {{.Container}}\t{{.CPUPerc}}\t{{.MemUsage}}\t{{.MemPerc}}\t{{.NetIO}}\t{{.BlockIO}}][stub-container]" \
+  "WARN[0000]"
 
 printf '\n%d passed, %d failed\n' "${passed}" "${failed}"
 [[ ${failed} -eq 0 ]]
