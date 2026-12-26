@@ -220,10 +220,10 @@ run_interrupted() { # run_interrupted <sleep-arg> <manage.sh args...>; sets rc, 
     PATH="${tmp}/bin:${PATH}" STUB_LOG="${tmp}/log" STUB_SLEEP="${sleep_arg}" ENV_TOOL=none \
     bash -c 'printf %s "$$" >"$1"; shift; exec bash "$@"' _ "${tmp}/pid" "${repo}/manage.sh" "$@" \
     >"${tmp}/out" 2>&1 &
-  local bg=$! i
-  for i in $(seq 1 50); do grep -q "stub sleeping ${sleep_arg}" "${tmp}/log" && break; sleep 0.2; done
+  local bg=$!
+  for _ in $(seq 1 50); do grep -q "stub sleeping ${sleep_arg}" "${tmp}/log" && break; sleep 0.2; done
   kill -INT -- "-$(cat "${tmp}/pid")"
-  for i in $(seq 1 50); do kill -0 "${bg}" 2>/dev/null || break; sleep 0.2; done
+  for _ in $(seq 1 50); do kill -0 "${bg}" 2>/dev/null || break; sleep 0.2; done
   if kill -0 "${bg}" 2>/dev/null; then
     kill -KILL -- "-$(cat "${tmp}/pid")" 2>/dev/null
     rc=999 # still running after 10s: Ctrl-C did not interrupt it
