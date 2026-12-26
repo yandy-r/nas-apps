@@ -237,7 +237,7 @@ format_command() {
 # Drop secrets-loader and docker compose warning noise from piped output, but keep
 # "variable is not set" warnings: they are the main sign of a missing 1Password field.
 strip_noise() {
-  awk '/variable is not set/ { print; next } /^time=|level=warning/ { next } { print }'
+  awk '/variable is not set/ { print; fflush(); next } /^time=|level=warning/ { next } { print; fflush() }'
 }
 
 # Run a command, streaming its filtered output at info level so a failure
