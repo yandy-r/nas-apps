@@ -33,6 +33,15 @@ printf 'services: {}\n' >"${repo}/docker-compose.yml"
 cat >"${tmp}/bin/docker" <<'EOF'
 #!/usr/bin/env bash
 { printf '[%s]' "$@"; echo; } >>"${STUB_LOG:-/dev/null}"
+if [[ -n "${STUB_FAIL:-}" ]]; then
+  for arg in "$@"; do
+    if [[ "${arg}" == "${STUB_FAIL}" ]]; then
+      echo "[op] stub marker" >&2
+      echo "stub docker error: ${STUB_FAIL} blew up" >&2
+      exit "${STUB_FAIL_CODE:-42}"
+    fi
+  done
+fi
 [[ " $* " == *" config --images "* ]] && echo stub-image
 [[ " $* " == *" --status running "* ]] && echo stub-container
 exit 0
@@ -162,6 +171,26 @@ check_calls "--services passes each name as one argument" '[pull][one][two][thre
 run ENV_TOOL=none COMPOSE_PROJECT_NAME=proj pull --dry-run --service one
 check "dry run quotes a path with spaces" 0 \
   "Would execute: docker compose -f $(printf '%q' "${repo}/docker-compose.yml") -p proj pull one"
+
+# Failed compose commands show Docker's error without --verbose, with the real exit code
+run STUB_FAIL=stop STUB_FAIL_CODE=42 ENV_TOOL=none stop --yes
+check "failed stop shows Docker's error" 1 "stub docker error: stop blew up"
+run STUB_FAIL=stop STUB_FAIL_CODE=42 ENV_TOOL=none stop --yes
+check "failed stop is not hidden at debug level" 1 "Service stop failed"
+run STUB_FAIL=kill STUB_FAIL_CODE=42 ENV_TOOL=none delete --yes --force
+check "failed kill shows Docker's error" 1 "stub docker error: kill blew up"
+run STUB_FAIL=rm STUB_FAIL_CODE=42 ENV_TOOL=none delete --yes
+check "failed rm shows Docker's error" 1 "stub docker error: rm blew up"
+run STUB_FAIL=pull STUB_FAIL_CODE=42 ENV_TOOL=none pull
+check "failed pull shows Docker's error and exit code" 1 "Failed to pull images (exit code: 42)"
+run STUB_FAIL=pull STUB_FAIL_CODE=42 ENV_TOOL=none pull
+check "failed pull streams Docker's error" 1 "stub docker error: pull blew up"
+run STUB_FAIL=up STUB_FAIL_CODE=42 ENV_TOOL=none PULL_BEFORE_START=false deploy
+check "failed up shows Docker's error and exit code" 1 "Failed to start services (exit code: 42)"
+run STUB_FAIL=up STUB_FAIL_CODE=42 ENV_TOOL=none PULL_BEFORE_START=false deploy
+check "failed up streams Docker's error" 1 "stub docker error: up blew up"
+run STUB_FAIL=stop STUB_FAIL_CODE=42 ENV_TOOL=none stop --yes
+check "strip_noise no longer drops [op] lines" 1 "[op] stub marker"
 
 printf '\n%d passed, %d failed\n' "${passed}" "${failed}"
 [[ ${failed} -eq 0 ]]

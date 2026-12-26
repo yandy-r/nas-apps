@@ -237,7 +237,17 @@ format_command() {
 # Drop secrets-loader and docker compose warning noise from piped output, but keep
 # "variable is not set" warnings: they are the main sign of a missing 1Password field.
 strip_noise() {
-  awk '/variable is not set/ { print; next } /^\[op\]|injecting env|^time=|level=warning/ { next } { print }'
+  awk '/variable is not set/ { print; next } /^time=|level=warning/ { next } { print }'
+}
+
+# Run a command, streaming its filtered output at info level so a failure
+# shows the underlying error without --verbose. Returns the command's exit code.
+run_streamed() { # run_streamed <command...>
+  local exit_code=0
+  "$@" 2>&1 | strip_noise | while IFS= read -r line; do
+    if [[ -n "${line}" ]]; then log_info "  ${line}"; fi
+  done || exit_code=$?
+  return "${exit_code}"
 }
 
 # Ask before a destructive command unless --yes or --dry-run; exit if declined
@@ -261,7 +271,7 @@ confirm_or_exit() {
 }
 
 # Run a compose subcommand on the selected services, or print it under --dry-run.
-# Output is shown at debug level.
+# Output is streamed, and the compose exit code is returned.
 run_compose() { # run_compose <description> <compose args...>
   local description="$1"
   local cmd=("${COMPOSE_CMD[@]}" "${@:2}" "${SELECTED_SERVICES[@]}")
@@ -272,17 +282,7 @@ run_compose() { # run_compose <description> <compose args...>
   fi
 
   log_info "${description}..."
-  "${cmd[@]}" 2>&1 | strip_noise | while IFS= read -r line; do
-    log_debug "  ${line}"
-  done
-}
-
-# Show the last lines of a failed command's output
-print_error_output() {
-  log_error "Docker output:"
-  tail -20 "$1" | strip_noise | while IFS= read -r line; do
-    if [[ -n "${line}" ]]; then log_error "  ${line}"; fi
-  done
+  run_streamed "${cmd[@]}"
 }
 
 pull_images() {
@@ -303,20 +303,15 @@ pull_images() {
   log_info "Pulling images (timeout: ${PULL_TIMEOUT}s)..."
   log_debug "Command: $(format_command "${pull_cmd[@]}")"
 
-  local output_file exit_code=0
-  output_file="$(mktemp)"
-  # shellcheck disable=SC2064 # Expand now: a RETURN trap outlives this function's locals.
-  trap "rm -f '${output_file}'" RETURN
-
   # Compose v2 already prefixes each line with the service name.
-  timeout "${PULL_TIMEOUT}" "${pull_cmd[@]}" 2>&1 | tee "${output_file}" | strip_noise || exit_code=$?
+  local exit_code=0
+  run_streamed timeout "${PULL_TIMEOUT}" "${pull_cmd[@]}" || exit_code=$?
 
   if [[ ${exit_code} -eq 0 ]]; then
     log_success "Images pulled"
     return 0
   fi
 
-  print_error_output "${output_file}"
   if [[ ${exit_code} -eq 124 ]]; then
     log_error "Image pull timed out after ${PULL_TIMEOUT} seconds (raise PULL_TIMEOUT or check the network)"
   else
@@ -344,22 +339,14 @@ start_services() {
   log_info "Starting services (timeout: ${START_TIMEOUT}s)..."
   log_debug "Command: $(format_command "${up_cmd[@]}")"
 
-  local output_file exit_code=0
-  output_file="$(mktemp)"
-  # shellcheck disable=SC2064 # Expand now: a RETURN trap outlives this function's locals.
-  trap "rm -f '${output_file}'" RETURN
-
-  timeout "${START_TIMEOUT}" "${up_cmd[@]}" >"${output_file}" 2>&1 || exit_code=$?
+  local exit_code=0
+  run_streamed timeout "${START_TIMEOUT}" "${up_cmd[@]}" || exit_code=$?
 
   if [[ ${exit_code} -eq 0 ]]; then
-    strip_noise <"${output_file}" | while IFS= read -r line; do
-      if [[ -n "${line}" ]]; then log_info "  ${line}"; fi
-    done
     log_success "Services started"
     return 0
   fi
 
-  print_error_output "${output_file}"
   if [[ ${exit_code} -eq 124 ]]; then
     log_error "Service startup timed out after ${START_TIMEOUT} seconds (raise START_TIMEOUT)"
   else
