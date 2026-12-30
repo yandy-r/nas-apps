@@ -26,7 +26,6 @@ COMMAND=""
 COMPOSE_CMD=() # set by build_compose_command
 
 SELECTED_SERVICES=()
-SERVICE_MODE="all" # all | selected
 
 SKIP_PULL=false
 SKIP_CONFIRMATION=false
@@ -99,10 +98,8 @@ require_value() {
 
 parse_service_selection() {
   if [[ "$1" == "all" ]]; then
-    SERVICE_MODE="all"
     SELECTED_SERVICES=()
   else
-    SERVICE_MODE="selected"
     read -ra SELECTED_SERVICES <<<"${1//,/ }"
     if [[ ${#SELECTED_SERVICES[@]} -eq 0 ]]; then
       die "Option --services requires at least one service name: $1" "${EXIT_INVALID_ARGUMENT}"
@@ -266,7 +263,7 @@ confirm_or_exit() {
   fi
 
   local target="all services"
-  if [[ "${SERVICE_MODE}" != "all" ]]; then
+  if [[ ${#SELECTED_SERVICES[@]} -gt 0 ]]; then
     target="services: ${SELECTED_SERVICES[*]}"
   fi
 
@@ -278,10 +275,13 @@ confirm_or_exit() {
 }
 
 # Run a compose subcommand on the selected services, or print it under --dry-run.
+# With a non-empty timeout the command runs under `timeout --foreground`
+# (which keeps Docker in this process group, so Ctrl-C reaches it; plain
+# timeout puts it in another group and Ctrl-C is ignored).
 # Output is streamed, and the compose exit code is returned.
-run_compose() { # run_compose <description> <compose args...>
-  local description="$1"
-  local cmd=("${COMPOSE_CMD[@]}" "${@:2}" "${SELECTED_SERVICES[@]}")
+run_compose() { # run_compose <description> <timeout seconds, or ""> <compose args...>
+  local description="$1" timeout_seconds="$2"
+  local cmd=("${COMPOSE_CMD[@]}" "${@:3}" "${SELECTED_SERVICES[@]}")
 
   if [[ "${DRY_RUN_MODE}" == true ]]; then
     log_info "[DRY RUN] Would execute: $(format_command "${cmd[@]}")"
@@ -289,27 +289,20 @@ run_compose() { # run_compose <description> <compose args...>
   fi
 
   log_info "${description}..."
-  run_streamed "${cmd[@]}"
+  log_debug "Command: $(format_command "${cmd[@]}")"
+  if [[ -n "${timeout_seconds}" ]]; then
+    run_streamed timeout --foreground "${timeout_seconds}" "${cmd[@]}"
+  else
+    run_streamed "${cmd[@]}"
+  fi
 }
 
 pull_images() {
   print_section "Pulling Images"
 
-  local pull_cmd=("${COMPOSE_CMD[@]}" pull "${SELECTED_SERVICES[@]}")
-
-  if [[ "${DRY_RUN_MODE}" == true ]]; then
-    log_info "[DRY RUN] Would execute: $(format_command "${pull_cmd[@]}")"
-    return 0
-  fi
-
-  log_info "Pulling images (timeout: ${PULL_TIMEOUT}s)..."
-  log_debug "Command: $(format_command "${pull_cmd[@]}")"
-
-  # Compose v2 already prefixes each line with the service name.
-  # --foreground keeps Docker in this process group, so Ctrl-C reaches it;
-  # plain timeout puts it in another group and Ctrl-C is ignored.
   local exit_code=0
-  run_streamed timeout --foreground "${PULL_TIMEOUT}" "${pull_cmd[@]}" || exit_code=$?
+  run_compose "Pulling images (timeout: ${PULL_TIMEOUT}s)" "${PULL_TIMEOUT}" pull || exit_code=$?
+  if [[ "${DRY_RUN_MODE}" == true ]]; then return 0; fi
 
   if [[ ${exit_code} -eq 0 ]]; then
     log_success "Images pulled"
@@ -327,25 +320,16 @@ pull_images() {
 start_services() {
   print_section "Starting Services"
 
-  local up_cmd=("${COMPOSE_CMD[@]}" up -d)
-  [[ "${REMOVE_ORPHANS}" == "true" ]] && up_cmd+=(--remove-orphans)
+  local up_args=(up -d)
+  [[ "${REMOVE_ORPHANS}" == "true" ]] && up_args+=(--remove-orphans)
   case "${RECREATE_CONTAINERS}" in
-  always) up_cmd+=(--force-recreate) ;;
-  never) up_cmd+=(--no-recreate) ;;
+  always) up_args+=(--force-recreate) ;;
+  never) up_args+=(--no-recreate) ;;
   esac
-  up_cmd+=("${SELECTED_SERVICES[@]}")
 
-  if [[ "${DRY_RUN_MODE}" == true ]]; then
-    log_info "[DRY RUN] Would execute: $(format_command "${up_cmd[@]}")"
-    return 0
-  fi
-
-  log_info "Starting services (timeout: ${START_TIMEOUT}s)..."
-  log_debug "Command: $(format_command "${up_cmd[@]}")"
-
-  # --foreground: see pull_images (Ctrl-C must reach Docker).
   local exit_code=0
-  run_streamed timeout --foreground "${START_TIMEOUT}" "${up_cmd[@]}" || exit_code=$?
+  run_compose "Starting services (timeout: ${START_TIMEOUT}s)" "${START_TIMEOUT}" "${up_args[@]}" || exit_code=$?
+  if [[ "${DRY_RUN_MODE}" == true ]]; then return 0; fi
 
   if [[ ${exit_code} -eq 0 ]]; then
     log_success "Services started"
@@ -469,17 +453,17 @@ stop_containers() {
 
   if [[ "${FORCE_STOP}" == true ]]; then
     log_warn "Force stop enabled - containers will be killed immediately"
-    run_compose "Killing containers" kill
+    run_compose "Killing containers" "" kill
   else
     local timeout="${CUSTOM_TIMEOUT:-${STOP_TIMEOUT}}"
-    run_compose "Stopping containers (timeout: ${timeout}s)" stop --timeout "${timeout}"
+    run_compose "Stopping containers (timeout: ${timeout}s)" "" stop --timeout "${timeout}"
   fi
 }
 
 # Remove stopped containers; pass -v to also drop their anonymous volumes
 remove_containers() {
   print_section "Removing Containers"
-  run_compose "Removing containers" rm -s -f "$@"
+  run_compose "Removing containers" "" rm -s -f "$@"
 }
 
 # docker rmi refuses an image that any container still uses, so images shared
@@ -603,7 +587,7 @@ main() {
   log_info "Environment tool: ${ENV_TOOL}"
   log_info "Compose file: ${COMPOSE_FILE_PATH}"
   [[ -n "${ENV_FILE_PATH}" ]] && log_info "Environment file: ${ENV_FILE_PATH}"
-  [[ "${SERVICE_MODE}" != "all" ]] && log_info "Target services: ${SELECTED_SERVICES[*]}"
+  [[ ${#SELECTED_SERVICES[@]} -gt 0 ]] && log_info "Target services: ${SELECTED_SERVICES[*]}"
 
   validate_prerequisites
 
