@@ -155,7 +155,7 @@ them set. Run the commands through the secrets loader, which injects them:
 scripts/with-secrets.sh -- bash -c 'sudo mkdir -p "$DOCKER_DIR"/{uptime-kuma,uptime-kuma-ts,speedtest-tracker,speedtest-ts,stirling-pdf,stirling-ts}'
 
 # Set ownership
-scripts/with-secrets.sh -- bash -c 'sudo chown -R "$PUID:$PGID" "$DOCKER_DIR"'
+scripts/with-secrets.sh -- bash -c 'sudo chown -R "$PUID:$PGID" "$DOCKER_DIR"/{uptime-kuma,uptime-kuma-ts,speedtest-tracker,speedtest-ts,stirling-pdf,stirling-ts}'
 ```
 
 Without 1Password (`ENV_TOOL=none`), export `DOCKER_DIR`, `PUID` and `PGID` in
@@ -163,7 +163,7 @@ your shell and run the plain commands instead:
 
 ```bash
 sudo mkdir -p "$DOCKER_DIR"/{uptime-kuma,uptime-kuma-ts,speedtest-tracker,speedtest-ts,stirling-pdf,stirling-ts}
-sudo chown -R "$PUID:$PGID" "$DOCKER_DIR"
+sudo chown -R "$PUID:$PGID" "$DOCKER_DIR"/{uptime-kuma,uptime-kuma-ts,speedtest-tracker,speedtest-ts,stirling-pdf,stirling-ts}
 ```
 
 If you use a different env template, pass it with `--env-file` on the loader
@@ -493,7 +493,7 @@ scripts/with-secrets.sh -- bash -c 'mkdir -p "$DOCKER_DIR/new-service-ts" "$DOCK
    so run it through the secrets loader):
 
    ```bash
-   scripts/with-secrets.sh -- bash -c 'sudo chown -R "$PUID:$PGID" "$DOCKER_DIR"'
+   scripts/with-secrets.sh -- bash -c 'sudo chown -R "$PUID:$PGID" "$DOCKER_DIR"/{uptime-kuma,uptime-kuma-ts,speedtest-tracker,speedtest-ts,stirling-pdf,stirling-ts}'
    ```
 
 ### Debug Commands
