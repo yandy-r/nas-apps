@@ -284,7 +284,6 @@ check "deploy prunes networks, never volumes" 0 "[network][prune][-f]" "[volume]
 run_all ENV_TOOL=none delete --yes
 check "delete never prunes volumes" 0 "[image][prune][-f]" "[volume]"
 
-# show_resource_usage uses log_info and surfaces Docker errors (YAN-3695)
 run ENV_TOOL=none status --stats
 check "status --stats logs stats via log_info" 0 "INFO:   stub-container   0.50%"
 run LOG_LEVEL=WARN ENV_TOOL=none status --stats

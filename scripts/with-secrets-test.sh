@@ -39,7 +39,7 @@ printf '# comment\nTS_AUTHKEY=op://Vault/item/TS_AUTHKEY\nTZ="op://Vault/item/TZ
 plain="${tmp}/plain.env"
 printf '# comment\n\nPLAIN_A=alpha\n' >"${plain}"
 
-run() { # run <name-of-output-var-prefix> args... ; sets rc, out
+run() {
   rc=0
   out="$("$@" 2>&1)" || rc=$?
 }
