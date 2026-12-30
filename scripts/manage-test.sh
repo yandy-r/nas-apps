@@ -92,10 +92,8 @@ run() { # run [VAR=value...] <manage.sh args...> ; sets rc, out
 # ENV_TOOL=none: --env-file is refused before anything runs (op/local.env does not exist yet)
 run ENV_TOOL=none deploy --dry-run --env-file "${plain}"
 check "none refuses --env-file PATH" 3 "--env-file cannot be used with ENV_TOOL=none" "Would execute"
-run ENV_TOOL=none deploy --dry-run --env-file="${plain}"
-check "none refuses --env-file=PATH" 3 "--env-file cannot be used with ENV_TOOL=none" "Would execute"
 run ENV_TOOL=none deploy --dry-run --env-file=
-check "none refuses an empty --env-file=" 3 "--env-file requires a value" "Would execute"
+check "--env-file= is rejected" 3 "Unknown option: --env-file=" "Would execute"
 # ENV_TOOL=none: no env file is needed, and none is reported
 run ENV_TOOL=none deploy --dry-run
 check "none runs without an env file" 0 "Would execute: docker compose -f" "nvironment file"

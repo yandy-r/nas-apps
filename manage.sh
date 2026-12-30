@@ -142,16 +142,11 @@ parse_arguments() {
         die "Timeout must be a positive integer: ${CUSTOM_TIMEOUT}" "${EXIT_INVALID_ARGUMENT}"
       shift
       ;;
-    --env-file=*)
-      require_value --env-file "${1#*=}"
-      CUSTOM_ENV_FILE="${1#*=}"
-      ;;
     --env-file)
       require_value "$1" "${2:-}"
       CUSTOM_ENV_FILE="$2"
       shift
       ;;
-    --compose=*) CUSTOM_COMPOSE_FILE="${1#*=}" ;;
     --compose)
       require_value "$1" "${2:-}"
       CUSTOM_COMPOSE_FILE="$2"
