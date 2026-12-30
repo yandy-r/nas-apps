@@ -200,7 +200,7 @@ npm run logs:follow         # Follow logs in real-time
 
 # Checks
 npm run lint:secrets        # Secrets policy check (scripts/secrets-policy-check.sh)
-npm test                    # Loader and policy-check tests
+npm test                    # with-secrets, manage.sh and policy-check tests
 ```
 
 ### Direct Script Usage
@@ -221,34 +221,8 @@ npm test                    # Loader and policy-check tests
 ./manage.sh delete --yes
 ```
 
-### Available Commands
-
-| Command   | Description                        |
-| --------- | ---------------------------------- |
-| `pull`    | Pull latest Docker images          |
-| `deploy`  | Pull images and start services     |
-| `stop`    | Stop services (containers remain)  |
-| `rebuild` | Pull, stop, and restart            |
-| `delete`  | Stop and remove with cleanup       |
-| `prune`   | Stop, remove, and delete images    |
-| `status`  | Service status; add `--stats` for resource usage |
-
-There is no `start` command; use `deploy`.
-
-### Common Options
-
-| Option                | Short | Description              |
-| --------------------- | ----- | ------------------------ |
-| `--verbose`           | `-v`  | Enable debug output      |
-| `--dry-run`           | `-d`  | Show what would happen   |
-| `--yes`               | `-y`  | Skip confirmations       |
-| `--service NAME`      |       | Target single service    |
-| `--services N1,N2`    |       | Target multiple services |
-| `--env-file PATH`     |       | Custom environment file  |
-| `--compose PATH`      |       | Custom compose file      |
-| `--skip-pull`         |       | Skip image pull          |
-| `--force`             | `-f`  | Force stop with SIGKILL  |
-| `--timeout SEC`       | `-t`  | Custom timeout           |
+Run `./manage.sh --help` for the full command and option list. There is no
+`start` command; use `deploy`.
 
 ## Configuration
 
@@ -281,7 +255,8 @@ RECREATE_CONTAINERS=always|never|changed  # Container recreation strategy
 #### Cleanup
 
 ```bash
-PRUNE_IMAGES=true|false            # Remove unused images (default: true)
+PRUNE_IMAGES=true|false            # Remove dangling images only (default: true)
+PRUNE_ALL_IMAGES=true|false        # Also remove all unused images, not just dangling (default: false)
 PRUNE_NETWORKS=true|false          # Remove unused networks (default: true)
 # Volumes are never pruned: deploy and delete keep named volumes.
 ```
@@ -297,34 +272,16 @@ PULL_TIMEOUT=600                   # Image pull timeout
 
 By default, `manage.sh` uses `op/local.env` from the project root. To use another
 1Password reference file for one command, pass `--env-file`. Relative paths start
-in your current directory.
+in your current directory. See [Secrets (1Password)](#2-secrets-1password) for how
+the loader works.
 
 ```bash
 ./manage.sh deploy --env-file ./custom.env
 ```
 
-### Secret Management Tools
-
-#### Using 1Password CLI (Default)
-
-```bash
-# Check that op is installed and signed in and the env file resolves
-scripts/with-secrets.sh --check
-
-# Deploy (ENV_TOOL=op is the default)
-./manage.sh deploy
-```
-
-`scripts/with-secrets.sh [--env-file FILE] [--check] [--] command [args...]` scans the env
-file (default `op/local.env`, override with `--env-file`) for `op://`
-references. With references, it runs `op run --env-file=FILE -- command`. An env file without
-references is refused (exit 3; use `ENV_TOOL=none` instead). It fails fast if `op` is missing
-(exit 2) or signed out (exit 1), and exits 4 if the env file is missing.
-
-#### Without Secret Management
-
-Plain `docker compose`, no env file loading. `manage.sh` refuses `--env-file` in this mode,
-so export the variables in your shell first:
+To run without 1Password, use plain `docker compose` with no env file loading.
+`manage.sh` refuses `--env-file` in this mode, so export the variables in your
+shell first:
 
 ```bash
 export ENV_TOOL=none
@@ -471,12 +428,6 @@ scripts/with-secrets.sh -- bash -c 'sudo mkdir -p "$DOCKER_DIR/new-service-ts" "
    scripts/with-secrets.sh --check
    ```
 
-3. Validate environment file:
-
-   ```bash
-   ./manage.sh deploy --dry-run --verbose
-   ```
-
 #### Permission Errors
 
 **Problem**: "Permission denied" errors on volumes
@@ -505,7 +456,7 @@ LOG_LEVEL=DEBUG ./manage.sh deploy --verbose
 # Dry run to see commands
 ./manage.sh deploy --dry-run --verbose
 
-# Loader and policy tests
+# with-secrets, manage.sh and policy-check tests
 npm test
 
 # Inspect running services
@@ -522,7 +473,7 @@ docker exec <service>-ts tailscale serve status
 ### Running Tests
 
 ```bash
-# Secrets loader and policy-check tests
+# with-secrets, manage.sh and policy-check tests
 npm test
 
 # Secrets policy check
