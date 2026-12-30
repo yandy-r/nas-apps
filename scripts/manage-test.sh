@@ -251,6 +251,24 @@ run_all() { # run_all <run args...>; sets rc, out = every stub docker call
   out="$(cat "${tmp}/log")"
 }
 
+# Explicit pull always pulls; only deploy/rebuild honour the skip settings
+run_logged "${repo}/docker-compose.yml" ENV_TOOL=none PULL_BEFORE_START=false pull
+check_calls "pull ignores PULL_BEFORE_START=false" '[pull]'
+run_logged "${repo}/docker-compose.yml" ENV_TOOL=none pull --skip-pull
+check_calls "pull ignores --skip-pull" '[pull]'
+run_logged "${repo}/docker-compose.yml" ENV_TOOL=none PULL_BEFORE_START=false deploy --yes
+check_calls "deploy skips pull when PULL_BEFORE_START=false" "${up_call}" "${ps_call}"
+run_logged "${repo}/docker-compose.yml" ENV_TOOL=none deploy --yes --skip-pull
+check_calls "deploy skips pull with --skip-pull" "${up_call}" "${ps_call}"
+run_logged "${repo}/docker-compose.yml" ENV_TOOL=none PULL_BEFORE_START=false rebuild --yes -t 5
+check_calls "rebuild skips pull when PULL_BEFORE_START=false" \
+  '[stop][--timeout][5]' "${up_call}" "${ps_call}"
+run_logged "${repo}/docker-compose.yml" ENV_TOOL=none rebuild --yes -t 5 --skip-pull
+check_calls "rebuild skips pull with --skip-pull" \
+  '[stop][--timeout][5]' "${up_call}" "${ps_call}"
+run ENV_TOOL=none PULL_BEFORE_START=false deploy --yes
+check "skipped deploy pull logs the skip" 0 "Skipping image pull (disabled by configuration or flag)"
+
 # Rebuild pulls before stopping: a failed pull must leave the running
 # stack untouched — no stop, no up reaches docker.
 run_all STUB_FAIL=pull STUB_FAIL_CODE=42 ENV_TOOL=none rebuild --yes

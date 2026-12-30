@@ -286,11 +286,6 @@ run_compose() { # run_compose <description> <compose args...>
 pull_images() {
   print_section "Pulling Images"
 
-  if [[ "${SKIP_PULL}" == true ]] || [[ "${PULL_BEFORE_START}" != "true" ]]; then
-    log_info "Skipping image pull (disabled by configuration or flag)"
-    return 0
-  fi
-
   local pull_cmd=("${COMPOSE_CMD[@]}" pull "${SELECTED_SERVICES[@]}")
 
   if [[ "${DRY_RUN_MODE}" == true ]]; then
@@ -506,12 +501,22 @@ remove_service_images() {
   return "${failed}"
 }
 
+# Pull before starting unless disabled; the explicit pull command always pulls
+pull_before_start() {
+  if [[ "${SKIP_PULL}" == true ]] || [[ "${PULL_BEFORE_START}" != "true" ]]; then
+    print_section "Pulling Images"
+    log_info "Skipping image pull (disabled by configuration or flag)"
+    return 0
+  fi
+  pull_images
+}
+
 cmd_pull() {
   pull_images || die "Image pull failed"
 }
 
 cmd_deploy() {
-  pull_images || die "Image pull failed"
+  pull_before_start || die "Image pull failed"
   start_services || die "Service startup failed"
   show_service_status
   prune_resources
@@ -526,7 +531,7 @@ cmd_stop() {
 cmd_rebuild() {
   confirm_or_exit "rebuild" "y"
   # Pull first: a failed pull must leave the running stack untouched.
-  pull_images || die "Image pull failed"
+  pull_before_start || die "Image pull failed"
   stop_containers || die "Failed to stop containers"
   start_services || die "Service startup failed"
   show_service_status
