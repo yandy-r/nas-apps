@@ -319,5 +319,45 @@ check "status --stats passes only container names to docker stats" 0 \
   "[stats][--no-stream][--format][table {{.Container}}\t{{.CPUPerc}}\t{{.MemUsage}}\t{{.MemPerc}}\t{{.NetIO}}\t{{.BlockIO}}][stub-container]" \
   "WARN[0000]"
 
+# Status, prune and image-removal failures surface Docker's error (YAN-3827)
+run STUB_FAIL=--all STUB_FAIL_CODE=42 ENV_TOOL=none status
+check "failed status ps shows Docker's error" 1 \
+  "ERROR:   stub docker error: --all blew up"
+run STUB_FAIL=--all STUB_FAIL_CODE=42 ENV_TOOL=none status
+check "failed status ps reports exit code" 1 \
+  "Failed to show service status (exit code: 42)"
+run STUB_FAIL=--all STUB_FAIL_CODE=42 LOG_LEVEL=ERROR ENV_TOOL=none status
+check "failed status ps shows error at LOG_LEVEL=ERROR" 1 \
+  "ERROR:   stub docker error: --all blew up"
+run STUB_FAIL=prune STUB_FAIL_CODE=42 ENV_TOOL=none deploy --yes
+check "failed prune shows Docker's error" 0 \
+  "ERROR:   stub docker error: prune blew up"
+run STUB_FAIL=prune STUB_FAIL_CODE=42 ENV_TOOL=none deploy --yes
+check "failed prune reports exit code" 0 \
+  "Failed to prune images (exit code: 42)"
+run STUB_FAIL=prune STUB_FAIL_CODE=42 LOG_LEVEL=ERROR ENV_TOOL=none deploy --yes
+check "failed prune shows error at LOG_LEVEL=ERROR" 0 \
+  "ERROR:   stub docker error: prune blew up"
+run STUB_FAIL=rmi STUB_FAIL_CODE=42 ENV_TOOL=none prune --yes --force
+check "failed rmi shows Docker's error" 0 \
+  "ERROR:   stub docker error: rmi blew up" "still used by a container"
+run STUB_FAIL=rmi STUB_FAIL_CODE=42 ENV_TOOL=none prune --yes --force
+check "failed rmi reports exit code" 0 \
+  "Failed to remove image: stub-image (exit code: 42)"
+run STUB_FAIL=rmi STUB_FAIL_CODE=42 LOG_LEVEL=ERROR ENV_TOOL=none prune --yes --force
+check "failed rmi shows error at LOG_LEVEL=ERROR" 0 \
+  "ERROR:   stub docker error: rmi blew up"
+
+# A failing status table after a successful up must not abort deploy or skip prune
+run STUB_FAIL=--all STUB_FAIL_CODE=42 ENV_TOOL=none deploy --yes
+check "deploy with failed status ps shows Docker's error" 0 \
+  "ERROR:   stub docker error: --all blew up"
+run STUB_FAIL=--all STUB_FAIL_CODE=42 ENV_TOOL=none deploy --yes
+check "deploy with failed status ps reports the status failure" 0 \
+  "Failed to show service status"
+run_all STUB_FAIL=--all STUB_FAIL_CODE=42 ENV_TOOL=none deploy --yes
+check "deploy with failed status ps still prunes images" 0 "[image][prune][-f]"
+check "deploy with failed status ps still prunes networks" 0 "[network][prune][-f]"
+
 printf '\n%d passed, %d failed\n' "${passed}" "${failed}"
 [[ ${failed} -eq 0 ]]

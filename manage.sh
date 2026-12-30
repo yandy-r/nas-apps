@@ -238,6 +238,15 @@ strip_noise() {
   awk '/variable is not set/ { print; fflush(); next } /^time=|level=warning/ { next } { print; fflush() }'
 }
 
+# Log captured command output line by line with the given log function,
+# after strip_noise filtering (empty lines are skipped)
+log_captured() { # log_captured <log function> <output>
+  local log_fn="$1" output="$2" line
+  while IFS= read -r line; do
+    if [[ -n "${line}" ]]; then "${log_fn}" "  ${line}"; fi
+  done < <(printf '%s\n' "${output}" | strip_noise)
+}
+
 # Run a command, streaming its filtered output at info level so a failure
 # shows the underlying error without --verbose. Returns the command's exit code.
 run_streamed() { # run_streamed <command...>
@@ -361,10 +370,16 @@ show_service_status() {
     return 0
   fi
 
-  "${COMPOSE_CMD[@]}" ps --all --format 'table {{.Name}}\t{{.Status}}\t{{.Ports}}' "${SELECTED_SERVICES[@]}" 2>&1 |
-    strip_noise | while IFS= read -r line; do
-    log_info "  ${line}"
-  done
+  local output exit_code=0
+  output="$("${COMPOSE_CMD[@]}" ps --all --format 'table {{.Name}}\t{{.Status}}\t{{.Ports}}' "${SELECTED_SERVICES[@]}" 2>&1)" || exit_code=$?
+
+  if [[ ${exit_code} -ne 0 ]]; then
+    log_captured log_error "${output}"
+    log_error "Failed to show service status (exit code: ${exit_code})"
+    return 1
+  fi
+
+  log_captured log_info "${output}"
 }
 
 show_resource_usage() {
@@ -374,9 +389,7 @@ show_resource_usage() {
   ps_output="$("${COMPOSE_CMD[@]}" ps --format '{{.Name}}' --status running "${SELECTED_SERVICES[@]}" 2>&1)" || exit_code=$?
 
   if [[ ${exit_code} -ne 0 ]]; then
-    while IFS= read -r line; do
-      if [[ -n "${line}" ]]; then log_error "  ${line}"; fi
-    done < <(printf '%s\n' "${ps_output}" | strip_noise)
+    log_captured log_error "${ps_output}"
     log_error "Failed to list running containers (exit code: ${exit_code})"
     return 1
   fi
@@ -404,9 +417,7 @@ show_resource_usage() {
   if [[ ${stats_exit_code} -ne 0 ]]; then
     log_fn=log_error
   fi
-  while IFS= read -r line; do
-    if [[ -n "${line}" ]]; then "${log_fn}" "  ${line}"; fi
-  done < <(printf '%s\n' "${stats_output}" | strip_noise)
+  log_captured "${log_fn}" "${stats_output}"
 
   if [[ ${stats_exit_code} -ne 0 ]]; then
     log_error "Failed to get container resource usage (exit code: ${stats_exit_code})"
@@ -440,12 +451,15 @@ prune_resources() {
     fi
 
     log_info "Pruning unused Docker ${kind}s..."
-    if docker "${kind}" prune "${args[@]}" 2>&1 | while IFS= read -r line; do
-      log_debug "  ${line}"
-    done; then
+    local output exit_code=0
+    output="$(docker "${kind}" prune "${args[@]}" 2>&1)" || exit_code=$?
+
+    if [[ ${exit_code} -eq 0 ]]; then
+      log_captured log_debug "${output}"
       log_success "Pruned unused ${kind}s"
     else
-      log_warn "Failed to prune ${kind}s"
+      log_captured log_error "${output}"
+      log_warn "Failed to prune ${kind}s (exit code: ${exit_code})"
     fi
   done
 }
@@ -488,12 +502,15 @@ remove_service_images() {
 
   local image failed=0
   for image in "${images[@]}"; do
-    if docker rmi "${image}" 2>&1 | while IFS= read -r line; do
-      log_debug "  ${line}"
-    done; then
+    local output exit_code=0
+    output="$(docker rmi "${image}" 2>&1)" || exit_code=$?
+
+    if [[ ${exit_code} -eq 0 ]]; then
+      log_captured log_debug "${output}"
       log_success "Removed image: ${image}"
     else
-      log_warn "Kept image ${image} (still used by a container, or already removed)"
+      log_captured log_error "${output}"
+      log_warn "Failed to remove image: ${image} (exit code: ${exit_code})"
       failed=1
     fi
   done
@@ -518,7 +535,9 @@ cmd_pull() {
 cmd_deploy() {
   pull_before_start || die "Image pull failed"
   start_services || die "Service startup failed"
-  show_service_status
+  # A failed status table must not abort deploy: the services are already up,
+  # and pruning should still run.
+  show_service_status || log_warn "Failed to show service status (continuing)"
   prune_resources
 }
 
@@ -557,7 +576,7 @@ cmd_status() {
     log_info "[DRY RUN] Would display service status"
     return 0
   fi
-  show_service_status
+  show_service_status || die "Failed to show service status"
   if [[ "${SHOW_STATS}" == true ]]; then
     show_resource_usage || die "Failed to show resource usage"
   fi
