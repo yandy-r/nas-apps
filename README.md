@@ -416,7 +416,7 @@ NEW_SERVICE_VARIABLE=op://NasApps/nas-apps-local/NEW_SERVICE_VARIABLE
 `DOCKER_DIR` lives in 1Password, so run this through the secrets loader:
 
 ```bash
-scripts/with-secrets.sh -- bash -c 'mkdir -p "$DOCKER_DIR/new-service-ts" "$DOCKER_DIR/new-service"'
+scripts/with-secrets.sh -- bash -c 'sudo mkdir -p "$DOCKER_DIR/new-service-ts" "$DOCKER_DIR/new-service" && sudo chown -R "$PUID:$PGID" "$DOCKER_DIR/new-service-ts" "$DOCKER_DIR/new-service"'
 ```
 
 ### 5. Deploy
